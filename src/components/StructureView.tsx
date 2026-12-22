@@ -24,6 +24,7 @@ import { ConfirmModal } from './ConfirmModal';
 interface StructureViewProps {
   state: LMSState;
   role: Role;
+  activeStudentId?: string;
   onUpdateState: (updater: (prev: LMSState) => LMSState) => void;
   onResetState: () => void;
   onImportState: (next: LMSState) => void;
@@ -40,12 +41,21 @@ type SelectedNode =
 export const StructureView: React.FC<StructureViewProps> = ({
   state,
   role,
+  activeStudentId,
   onUpdateState,
   onResetState,
   onImportState,
   onNavigate,
 }) => {
   const canEdit = role === 'admin' || role === 'teacher';
+  const studentClassId =
+    role === 'student' && activeStudentId
+      ? state.users.find((u) => u.id === activeStudentId)?.classId
+      : undefined;
+  const visibleClasses =
+    role === 'student' && studentClassId
+      ? state.classes.filter((c) => c.id === studentClassId)
+      : state.classes;
   const [expanded, setExpanded] = useState<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = { root: true };
     state.classes.forEach((c) => (initial[c.id] = true));
@@ -302,49 +312,51 @@ export const StructureView: React.FC<StructureViewProps> = ({
             </div>
           </div>
 
-          <div className="border-t border-slate-200 pt-5">
-            <h4 className="text-xs font-semibold text-slate-900">
-              Skema Relasi Data LMS (Matriks Peran)
-            </h4>
-            <div className="mt-3 overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-slate-200 text-slate-500">
-                    <th className="py-2 pr-3 font-medium">Komponen</th>
-                    <th className="py-2 pr-3 font-medium">Admin</th>
-                    <th className="py-2 pr-3 font-medium">Guru</th>
-                    <th className="py-2 font-medium">Siswa</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-slate-700">
-                  <tr>
-                    <td className="py-2 pr-3 font-medium text-slate-900">Struktur & Kelas</td>
-                    <td className="py-2 pr-3">Kelola penuh</td>
-                    <td className="py-2 pr-3">Lihat & ajar</td>
-                    <td className="py-2">Lihat kelas sendiri</td>
-                  </tr>
-                  <tr>
-                    <td className="py-2 pr-3 font-medium text-slate-900">Modul & Materi</td>
-                    <td className="py-2 pr-3">Kelola penuh</td>
-                    <td className="py-2 pr-3">Buat & terbitkan</td>
-                    <td className="py-2">Baca & tandai selesai</td>
-                  </tr>
-                  <tr>
-                    <td className="py-2 pr-3 font-medium text-slate-900">Tugas & Rubrik</td>
-                    <td className="py-2 pr-3">Pantau semua</td>
-                    <td className="py-2 pr-3">Buat & nilai</td>
-                    <td className="py-2">Kumpulkan & lihat nilai</td>
-                  </tr>
-                  <tr>
-                    <td className="py-2 pr-3 font-medium text-slate-900">Presensi & Rapor</td>
-                    <td className="py-2 pr-3">Ekspor & validasi</td>
-                    <td className="py-2 pr-3">Input harian</td>
-                    <td className="py-2">Pantau rekap pribadi</td>
-                  </tr>
-                </tbody>
-              </table>
+          {role !== 'student' && (
+            <div className="border-t border-slate-200 pt-5">
+              <h4 className="text-xs font-semibold text-slate-900">
+                Skema Relasi Data LMS (Matriks Peran)
+              </h4>
+              <div className="mt-3 overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-slate-500">
+                      <th className="py-2 pr-3 font-medium">Komponen</th>
+                      <th className="py-2 pr-3 font-medium">Admin</th>
+                      <th className="py-2 pr-3 font-medium">Guru</th>
+                      <th className="py-2 font-medium">Siswa</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-slate-700">
+                    <tr>
+                      <td className="py-2 pr-3 font-medium text-slate-900">Struktur & Kelas</td>
+                      <td className="py-2 pr-3">Kelola penuh</td>
+                      <td className="py-2 pr-3">Lihat & ajar</td>
+                      <td className="py-2">Lihat kelas sendiri</td>
+                    </tr>
+                    <tr>
+                      <td className="py-2 pr-3 font-medium text-slate-900">Modul & Materi</td>
+                      <td className="py-2 pr-3">Kelola penuh</td>
+                      <td className="py-2 pr-3">Buat & terbitkan</td>
+                      <td className="py-2">Baca & tandai selesai</td>
+                    </tr>
+                    <tr>
+                      <td className="py-2 pr-3 font-medium text-slate-900">Tugas & Rubrik</td>
+                      <td className="py-2 pr-3">Pantau semua</td>
+                      <td className="py-2 pr-3">Buat & nilai</td>
+                      <td className="py-2">Kumpulkan & lihat nilai</td>
+                    </tr>
+                    <tr>
+                      <td className="py-2 pr-3 font-medium text-slate-900">Presensi & Rapor</td>
+                      <td className="py-2 pr-3">Ekspor & validasi</td>
+                      <td className="py-2 pr-3">Input harian</td>
+                      <td className="py-2">Pantau rekap pribadi</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
             </div>
-          </div>
+          )}
         </div>
       );
     }
@@ -377,26 +389,35 @@ export const StructureView: React.FC<StructureViewProps> = ({
               </button>
             )}
           </div>
-          <div className="grid grid-cols-3 divide-x divide-slate-200 rounded-md border border-slate-200 bg-slate-50">
-            <div className="p-3">
-              <p className="text-xs text-slate-500">Siswa</p>
-              <p className="mt-1 font-mono text-base font-semibold text-slate-900 tabular-nums">
-                {classStudents.length}/{cls.capacity}
-              </p>
+          {role !== 'student' ? (
+            <div className="grid grid-cols-3 divide-x divide-slate-200 rounded-md border border-slate-200 bg-slate-50">
+              <div className="p-3">
+                <p className="text-xs text-slate-500">Siswa</p>
+                <p className="mt-1 font-mono text-base font-semibold text-slate-900 tabular-nums">
+                  {classStudents.length}/{cls.capacity}
+                </p>
+              </div>
+              <div className="p-3">
+                <p className="text-xs text-slate-500">Mata Pelajaran</p>
+                <p className="mt-1 font-mono text-base font-semibold text-slate-900 tabular-nums">
+                  {classSubjects.length}
+                </p>
+              </div>
+              <div className="p-3">
+                <p className="text-xs text-slate-500">Wali Kelas</p>
+                <p className="mt-1 truncate text-xs font-medium text-slate-900">
+                  {homeroom?.name ?? 'Belum ditetapkan'}
+                </p>
+              </div>
             </div>
-            <div className="p-3">
-              <p className="text-xs text-slate-500">Mata Pelajaran</p>
+          ) : (
+            <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
+              <p className="text-xs text-slate-500">Mata Pelajaran Aktif</p>
               <p className="mt-1 font-mono text-base font-semibold text-slate-900 tabular-nums">
                 {classSubjects.length}
               </p>
             </div>
-            <div className="p-3">
-              <p className="text-xs text-slate-500">Wali Kelas</p>
-              <p className="mt-1 truncate text-xs font-medium text-slate-900">
-                {homeroom?.name ?? 'Belum ditetapkan'}
-              </p>
-            </div>
-          </div>
+          )}
           {canEdit && (
             <button
               type="button"
@@ -450,7 +471,8 @@ export const StructureView: React.FC<StructureViewProps> = ({
               </p>
               <h3 className="mt-1 text-lg font-semibold text-slate-900">{sub.name}</h3>
               <p className="mt-1 text-xs text-slate-500">
-                Pengampu: {teacher?.name ?? '-'} · {sub.schedule}
+                {role !== 'student' ? `Pengampu: ${teacher?.name ?? '-'} · ` : ''}
+                {sub.schedule}
               </p>
             </div>
             {role === 'admin' && (
@@ -556,7 +578,8 @@ export const StructureView: React.FC<StructureViewProps> = ({
         </div>
         <div className="border-t border-slate-200 pt-4">
           <h4 className="text-xs font-semibold text-slate-900">
-            Kriteria Rubrik ({asg.rubric.length}) · {subCount} pengumpulan
+            Kriteria Rubrik ({asg.rubric.length})
+            {role !== 'student' ? ` · ${subCount} pengumpulan` : ''}
           </h4>
           <ul className="mt-2 divide-y divide-slate-100">
             {asg.rubric.map((rub) => (
@@ -602,16 +625,18 @@ export const StructureView: React.FC<StructureViewProps> = ({
             onChange={handleImportFile}
             className="hidden"
           />
-          <button
-            type="button"
-            onClick={() =>
-              downloadJSON(state, `ruangajar-lms-${state.institution.academicYear.replace('/', '-')}.json`)
-            }
-            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
-          >
-            <Download className="h-3.5 w-3.5" />
-            Ekspor JSON
-          </button>
+          {role !== 'student' && (
+            <button
+              type="button"
+              onClick={() =>
+                downloadJSON(state, `ruangajar-lms-${state.institution.academicYear.replace('/', '-')}.json`)
+              }
+              className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Ekspor JSON
+            </button>
+          )}
           {role === 'admin' && (
             <>
               <button
@@ -689,7 +714,7 @@ export const StructureView: React.FC<StructureViewProps> = ({
 
             {expanded.root && (
               <div className="ml-4 border-l border-slate-200 pl-2">
-                {state.classes.map((cls) => {
+                {visibleClasses.map((cls) => {
                   const clsSubjects = state.subjects.filter((s) => s.classId === cls.id);
                   const isClsOpen = !!expanded[cls.id];
                   const isClsSelected = selected.kind === 'class' && selected.id === cls.id;

@@ -136,7 +136,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           },
         ];
 
-  const subjectProgress = state.subjects.map((subject) => {
+  const subjectProgress = (role === 'student' ? studentClassSubjects : state.subjects).map((subject) => {
     const cls = state.classes.find((c) => c.id === subject.classId);
     const classStudents = state.users.filter(
       (u) => u.role === 'student' && u.classId === subject.classId && u.status === 'Aktif'
@@ -171,6 +171,11 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     .slice(0, 4);
 
   const pinnedAnnouncements = [...state.announcements]
+    .filter((a) =>
+      role === 'student' && a.targetClassId
+        ? a.targetClassId === activeStudent?.classId
+        : true
+    )
     .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.createdAt.localeCompare(a.createdAt))
     .slice(0, 3);
 
@@ -312,6 +317,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               ) : (
                 upcomingAssignments.map((assignment) => {
                   const sub = state.subjects.find((s) => s.id === assignment.subjectId);
+                  const ownSub = state.submissions.find(
+                    (s) => s.assignmentId === assignment.id && s.studentId === activeStudentId
+                  );
                   const count = state.submissions.filter(
                     (s) => s.assignmentId === assignment.id
                   ).length;
@@ -338,7 +346,11 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                           {formatDateID(assignment.dueDate)}
                         </p>
                         <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
-                          {count} terkumpul
+                          {role === 'student'
+                            ? ownSub
+                              ? ownSub.status
+                              : 'Belum dikumpulkan'
+                            : `${count} terkumpul`}
                         </p>
                       </div>
                     </button>
@@ -401,11 +413,48 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {[
             { step: '01', name: 'Institusi', meta: state.institution.academicYear },
-            { step: '02', name: 'Kelas', meta: `${state.classes.length} rombel` },
-            { step: '03', name: 'Mapel', meta: `${state.subjects.length} aktif` },
-            { step: '04', name: 'Modul', meta: `${state.modules.length} bab` },
-            { step: '05', name: 'Aktivitas', meta: `${totalLessons} materi` },
-            { step: '06', name: 'Evaluasi', meta: `${state.assignments.length} tugas` },
+            {
+              step: '02',
+              name: 'Kelas',
+              meta:
+                role === 'student'
+                  ? activeStudent?.classId
+                    ? state.classes.find((c) => c.id === activeStudent.classId)?.name ?? '1 rombel'
+                    : '0 rombel'
+                  : `${state.classes.length} rombel`,
+            },
+            {
+              step: '03',
+              name: 'Mapel',
+              meta: `${role === 'student' ? studentClassSubjects.length : state.subjects.length} aktif`,
+            },
+            {
+              step: '04',
+              name: 'Modul',
+              meta: `${
+                role === 'student'
+                  ? state.modules.filter((m) =>
+                      studentClassSubjects.some((s) => s.id === m.subjectId)
+                    ).length
+                  : state.modules.length
+              } bab`,
+            },
+            {
+              step: '05',
+              name: 'Aktivitas',
+              meta: `${role === 'student' ? studentTotalLessons : totalLessons} materi`,
+            },
+            {
+              step: '06',
+              name: 'Evaluasi',
+              meta: `${
+                role === 'student'
+                  ? state.assignments.filter((a) =>
+                      studentClassSubjects.some((s) => s.id === a.subjectId)
+                    ).length
+                  : state.assignments.length
+              } tugas`,
+            },
           ].map((node) => (
             <button
               key={node.step}

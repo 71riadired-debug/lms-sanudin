@@ -338,7 +338,9 @@ export default function App() {
 
       {/* Primary navigation */}
       <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-4" aria-label="Menu utama LMS">
-        {NAV_ITEMS.filter((item) => item.id !== 'sheets' || role !== 'student').map((item) => {
+        {NAV_ITEMS.filter((item) =>
+          role === 'student' ? item.id !== 'users' && item.id !== 'sheets' : true
+        ).map((item) => {
           const Icon = item.icon;
           const active = activeSection === item.id;
           return (
@@ -463,6 +465,7 @@ export default function App() {
             <StructureView
               state={lmsState}
               role={role}
+              activeStudentId={activeUserId}
               onUpdateState={handleUpdateState}
               onResetState={handleResetState}
               onImportState={(next) => setLmsState(next)}
@@ -497,7 +500,7 @@ export default function App() {
               onUpdateState={handleUpdateState}
             />
           )}
-          {activeSection === 'users' && (
+          {activeSection === 'users' && role !== 'student' && (
             <UsersView
               state={lmsState}
               role={role}
@@ -520,10 +523,11 @@ export default function App() {
             <AnnouncementsView
               state={lmsState}
               role={role}
+              activeStudentId={activeUserId}
               onUpdateState={handleUpdateState}
             />
           )}
-          {activeSection === 'sheets' && (
+          {activeSection === 'sheets' && role !== 'student' && (
             <SheetsIntegrationView
               state={lmsState}
               role={role}

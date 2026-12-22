@@ -7,6 +7,7 @@ import { ConfirmModal } from './ConfirmModal';
 interface AnnouncementsViewProps {
   state: LMSState;
   role: Role;
+  activeStudentId?: string;
   onUpdateState: (updater: (prev: LMSState) => LMSState) => void;
 }
 
@@ -15,9 +16,14 @@ const CATEGORIES: Announcement['category'][] = ['Akademik', 'Ujian', 'Kegiatan',
 export const AnnouncementsView: React.FC<AnnouncementsViewProps> = ({
   state,
   role,
+  activeStudentId,
   onUpdateState,
 }) => {
   const canManage = role === 'admin' || role === 'teacher';
+  const studentClassId =
+    role === 'student' && activeStudentId
+      ? state.users.find((u) => u.id === activeStudentId)?.classId
+      : undefined;
   const [catFilter, setCatFilter] = useState<'all' | Announcement['category']>('all');
   const [showModal, setShowModal] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Announcement | null>(null);
@@ -32,8 +38,14 @@ export const AnnouncementsView: React.FC<AnnouncementsViewProps> = ({
   const list = useMemo(() => {
     return state.announcements
       .filter((a) => (catFilter === 'all' ? true : a.category === catFilter))
+      .filter((a) => {
+        if (role === 'student' && a.targetClassId) {
+          return a.targetClassId === studentClassId;
+        }
+        return true;
+      })
       .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.createdAt.localeCompare(a.createdAt));
-  }, [state.announcements, catFilter]);
+  }, [state.announcements, catFilter, role, studentClassId]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -176,9 +188,11 @@ export const AnnouncementsView: React.FC<AnnouncementsViewProps> = ({
                 <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600">
                   {ann.body}
                 </p>
-                <p className="mt-3 text-xs text-slate-500">
-                  Oleh {author?.name ?? 'Pengelola Akademik'}
-                </p>
+                {role !== 'student' && (
+                  <p className="mt-3 text-xs text-slate-500">
+                    Oleh {author?.name ?? 'Pengelola Akademik'}
+                  </p>
+                )}
               </article>
             );
           })

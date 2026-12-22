@@ -42,11 +42,16 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   const [confirmPassword, setConfirmPassword] = useState('');
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
+  const canSwitch = user.role !== 'student';
+
   useEffect(() => {
     setName(user.name);
     setPhone(user.phone);
     setMsg(null);
-  }, [user.id, user.name, user.phone, open]);
+    if (user.role === 'student' && tab === 'switch') {
+      setTab('profile');
+    }
+  }, [user.id, user.name, user.phone, user.role, open, tab]);
 
   if (!open) return null;
 
@@ -104,7 +109,11 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
           </button>
         </div>
 
-        <div className="mt-4 grid grid-cols-3 gap-1 rounded-md bg-slate-100 p-1">
+        <div
+          className={`mt-4 grid gap-1 rounded-md bg-slate-100 p-1 ${
+            canSwitch ? 'grid-cols-3' : 'grid-cols-2'
+          }`}
+        >
           <button
             type="button"
             onClick={() => {
@@ -129,18 +138,20 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
           >
             Kata Sandi
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              setTab('switch');
-              setMsg(null);
-            }}
-            className={`whitespace-nowrap shrink-0 rounded px-2 py-1.5 text-xs font-medium ${
-              tab === 'switch' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
-            }`}
-          >
-            Ganti Akun
-          </button>
+          {canSwitch && (
+            <button
+              type="button"
+              onClick={() => {
+                setTab('switch');
+                setMsg(null);
+              }}
+              className={`whitespace-nowrap shrink-0 rounded px-2 py-1.5 text-xs font-medium ${
+                tab === 'switch' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+              }`}
+            >
+              Ganti Akun
+            </button>
+          )}
         </div>
 
         {msg && (
@@ -255,7 +266,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
           </form>
         )}
 
-        {tab === 'switch' && (
+        {canSwitch && tab === 'switch' && (
           <div className="mt-4 max-h-64 divide-y divide-slate-100 overflow-y-auto rounded-md border border-slate-200">
             {quickUsers.map((u) => {
               const cls = u.classId ? classes.find((c) => c.id === u.classId)?.name : undefined;

@@ -133,7 +133,11 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         status,
       ];
     });
-    const clsName = state.classes.find((c) => c.id === selectedClassId)?.name ?? 'kelas';
+    const targetClsId =
+      role === 'student'
+        ? state.users.find((u) => u.id === activeStudentId)?.classId ?? selectedClassId
+        : selectedClassId;
+    const clsName = state.classes.find((c) => c.id === targetClsId)?.name ?? 'kelas';
     downloadCSV([headers, ...rows], `rapor-${clsName.replace(/\s+/g, '-').toLowerCase()}.csv`);
   };
 

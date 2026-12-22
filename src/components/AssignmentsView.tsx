@@ -54,11 +54,22 @@ export const AssignmentsView: React.FC<AssignmentsViewProps> = ({
     if (initialSubjectId) setSubjectFilter(initialSubjectId);
   }, [initialSubjectId]);
 
+  const activeStudent = state.users.find((u) => u.id === activeStudentId);
+  const availableSubjects = useMemo(() => {
+    if (role === 'student' && activeStudent?.classId) {
+      return state.subjects.filter((s) => s.classId === activeStudent.classId);
+    }
+    return state.subjects;
+  }, [state.subjects, role, activeStudent]);
+
   const filteredAssignments = useMemo(() => {
-    return state.assignments.filter((a) =>
-      subjectFilter === 'all' ? true : a.subjectId === subjectFilter
-    );
-  }, [state.assignments, subjectFilter]);
+    return state.assignments.filter((a) => {
+      if (role === 'student' && !availableSubjects.some((s) => s.id === a.subjectId)) {
+        return false;
+      }
+      return subjectFilter === 'all' ? true : a.subjectId === subjectFilter;
+    });
+  }, [state.assignments, availableSubjects, role, subjectFilter]);
 
   const activeAssignment: Assignment | undefined =
     filteredAssignments.find((a) => a.id === selectedId) ?? filteredAssignments[0];
@@ -244,7 +255,7 @@ export const AssignmentsView: React.FC<AssignmentsViewProps> = ({
         >
           Semua Mapel
         </button>
-        {state.subjects.map((s) => (
+        {availableSubjects.map((s) => (
           <button
             key={s.id}
             type="button"
@@ -276,6 +287,9 @@ export const AssignmentsView: React.FC<AssignmentsViewProps> = ({
             ) : (
               filteredAssignments.map((asg) => {
                 const sub = state.subjects.find((s) => s.id === asg.subjectId);
+                const ownSub = state.submissions.find(
+                  (x) => x.assignmentId === asg.id && x.studentId === activeStudentId
+                );
                 const count = state.submissions.filter((x) => x.assignmentId === asg.id).length;
                 const isSelected = activeAssignment?.id === asg.id;
                 return (
@@ -306,7 +320,13 @@ export const AssignmentsView: React.FC<AssignmentsViewProps> = ({
                         <Calendar className="h-3 w-3" />
                         {formatDateID(asg.dueDate)}
                       </span>
-                      <span className="tabular-nums">{count} pengumpulan</span>
+                      <span className="tabular-nums">
+                        {role === 'student'
+                          ? ownSub
+                            ? ownSub.status
+                            : 'Belum dikumpulkan'
+                          : `${count} pengumpulan`}
+                      </span>
                     </div>
                   </button>
                 );

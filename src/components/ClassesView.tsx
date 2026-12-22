@@ -37,17 +37,18 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
 
   const filteredSubjects = useMemo(() => {
     return state.subjects.filter((sub) => {
-      if (role === 'student' && activeStudent?.classId && selectedClassId === 'all') {
+      if (role === 'student' && activeStudent?.classId) {
         if (sub.classId !== activeStudent.classId) return false;
+      } else if (selectedClassId !== 'all' && sub.classId !== selectedClassId) {
+        return false;
       }
-      if (selectedClassId !== 'all' && sub.classId !== selectedClassId) return false;
       if (search.trim()) {
         const q = search.toLowerCase();
         const teacher = state.users.find((u) => u.id === sub.teacherId);
         return (
           sub.name.toLowerCase().includes(q) ||
           sub.code.toLowerCase().includes(q) ||
-          (teacher?.name.toLowerCase().includes(q) ?? false)
+          (role !== 'student' && (teacher?.name.toLowerCase().includes(q) ?? false))
         );
       }
       return true;
@@ -112,33 +113,42 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
 
       {/* Filter bar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-200/70 p-1">
-          <button
-            type="button"
-            onClick={() => setSelectedClassId('all')}
-            className={`whitespace-nowrap shrink-0 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-              selectedClassId === 'all'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            {role === 'student' ? 'Kelas Saya' : 'Semua Kelas'}
-          </button>
-          {state.classes.map((cls) => (
+        {role !== 'student' ? (
+          <div className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-200/70 p-1">
             <button
-              key={cls.id}
               type="button"
-              onClick={() => setSelectedClassId(cls.id)}
+              onClick={() => setSelectedClassId('all')}
               className={`whitespace-nowrap shrink-0 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                selectedClassId === cls.id
+                selectedClassId === 'all'
                   ? 'bg-white text-slate-900 shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              {cls.name}
+              Semua Kelas
             </button>
-          ))}
-        </div>
+            {state.classes.map((cls) => (
+              <button
+                key={cls.id}
+                type="button"
+                onClick={() => setSelectedClassId(cls.id)}
+                className={`whitespace-nowrap shrink-0 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                  selectedClassId === cls.id
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {cls.name}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="text-xs font-medium text-slate-600">
+            Kelas Anda:{' '}
+            <span className="text-slate-900">
+              {state.classes.find((c) => c.id === activeStudent?.classId)?.name ?? '-'}
+            </span>
+          </p>
+        )}
 
         <div className="relative w-full sm:w-64">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -146,7 +156,7 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari mapel atau guru..."
+            placeholder={role === 'student' ? 'Cari mata pelajaran...' : 'Cari mapel atau guru...'}
             className="w-full rounded-md border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400"
           />
         </div>
@@ -207,10 +217,21 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
                   <div className="mt-auto pt-5">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4 text-xs text-slate-500">
                       <div>
-                        <p className="font-medium text-slate-800">{teacher?.name ?? '-'}</p>
-                        <p className="mt-0.5 tabular-nums">
-                          {studentCount} siswa · {modCount} modul · {asgCount} tugas
-                        </p>
+                        {role !== 'student' ? (
+                          <>
+                            <p className="font-medium text-slate-800">{teacher?.name ?? '-'}</p>
+                            <p className="mt-0.5 tabular-nums">
+                              {studentCount} siswa · {modCount} modul · {asgCount} tugas
+                            </p>
+                          </>
+                        ) : (
+                          <>
+                            <p className="font-medium text-slate-800">{sub.schedule}</p>
+                            <p className="mt-0.5 tabular-nums">
+                              {modCount} modul · {asgCount} tugas
+                            </p>
+                          </>
+                        )}
                       </div>
                       <div className="flex items-center gap-2">
                         <button

@@ -214,20 +214,26 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
         >
           Semua Mapel
         </button>
-        {state.subjects.map((sub) => (
-          <button
-            key={sub.id}
-            type="button"
-            onClick={() => setSubjectFilter(sub.id)}
-            className={`whitespace-nowrap shrink-0 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-              subjectFilter === sub.id
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            {sub.name}
-          </button>
-        ))}
+        {state.subjects
+          .filter((sub) =>
+            role === 'student' && activeStudent?.classId
+              ? sub.classId === activeStudent.classId
+              : true
+          )
+          .map((sub) => (
+            <button
+              key={sub.id}
+              type="button"
+              onClick={() => setSubjectFilter(sub.id)}
+              className={`whitespace-nowrap shrink-0 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                subjectFilter === sub.id
+                  ? 'bg-white text-slate-900 shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {sub.name}
+            </button>
+          ))}
       </div>
 
       {/* Module list */}
