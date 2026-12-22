@@ -1,0 +1,436 @@
+import React, { useState } from 'react';
+import { Eye, EyeOff, LogIn, UserPlus } from 'lucide-react';
+import type { ClassRoom, InstitutionInfo, Role, UserProfile } from '../types/lms';
+import { COVER_IMAGES } from '../data/seed';
+import { DEFAULT_DEMO_PASSWORD } from '../utils/auth';
+
+interface AuthViewProps {
+  institution: InstitutionInfo;
+  users: UserProfile[];
+  classes: ClassRoom[];
+  onLogin: (identifier: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+  onQuickLogin: (userId: string) => void;
+  onRegister: (payload: {
+    name: string;
+    identifier: string;
+    email: string;
+    password: string;
+    role: 'student' | 'teacher';
+    classId?: string;
+    specialty?: string;
+    phone: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
+}
+
+const ROLE_TEXT: Record<Role, string> = {
+  admin: 'Admin Kurikulum',
+  teacher: 'Guru Pengajar',
+  student: 'Siswa',
+};
+
+export const AuthView: React.FC<AuthViewProps> = ({
+  institution,
+  users,
+  classes,
+  onLogin,
+  onQuickLogin,
+  onRegister,
+}) => {
+  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const [regForm, setRegForm] = useState({
+    name: '',
+    identifier: '',
+    email: '',
+    password: '',
+    confirmPassword: '',
+    role: 'student' as 'student' | 'teacher',
+    classId: classes[0]?.id ?? '',
+    specialty: '',
+    phone: '',
+  });
+
+  const demoAccounts = [
+    users.find((u) => u.id === 'usr-admin-1'),
+    users.find((u) => u.id === 'usr-tchr-1'),
+    users.find((u) => u.id === 'usr-tchr-2'),
+    users.find((u) => u.id === 'usr-stu-1'),
+    users.find((u) => u.id === 'usr-stu-9'),
+  ].filter((u): u is UserProfile => !!u);
+
+  const handleLoginSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSubmitting(true);
+    const res = await onLogin(identifier, password);
+    setSubmitting(false);
+    if (!res.ok) setError(res.error ?? 'Gagal masuk ke akun.');
+  };
+
+  const handleRegisterSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    if (regForm.password.length < 6) {
+      setError('Kata sandi minimal terdiri dari 6 karakter.');
+      return;
+    }
+    if (regForm.password !== regForm.confirmPassword) {
+      setError('Konfirmasi kata sandi tidak cocok.');
+      return;
+    }
+    setSubmitting(true);
+    const res = await onRegister({
+      name: regForm.name,
+      identifier: regForm.identifier,
+      email: regForm.email,
+      password: regForm.password,
+      role: regForm.role,
+      classId: regForm.role === 'student' ? regForm.classId : undefined,
+      specialty: regForm.role === 'teacher' ? regForm.specialty : undefined,
+      phone: regForm.phone,
+    });
+    setSubmitting(false);
+    if (!res.ok) setError(res.error ?? 'Pendaftaran akun gagal.');
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F6F8FA] lg:grid lg:grid-cols-12">
+      {/* Left Editorial Brand Panel */}
+      <div className="relative hidden overflow-hidden lg:col-span-5 lg:flex lg:flex-col lg:justify-between">
+        <img
+          src={COVER_IMAGES.bahasa}
+          alt="Ruang belajar akademik"
+          referrerPolicy="no-referrer"
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-900/65 to-slate-900/45" />
+        <div className="relative z-10 p-10">
+          <p className="text-xl font-bold tracking-tight text-white">RuangAjar</p>
+          <p className="mt-1 text-xs text-slate-200">
+            {institution.name} · {institution.academicYear}
+          </p>
+        </div>
+        <div className="relative z-10 p-10">
+          <h1
+            className="max-w-md text-3xl font-semibold leading-tight text-white"
+            style={{ textWrap: 'balance' }}
+          >
+            Satu ruang terpadu untuk kurikulum, kelas, tugas, dan capaian siswa.
+          </h1>
+          <p className="mt-3 max-w-md text-sm leading-relaxed text-slate-200">
+            Masuk menggunakan akun masing-masing untuk mengakses data kelas, modul
+            pembelajaran, rubrik penilaian, presensi, dan rekap rapor sesuai peran.
+          </p>
+          <p className="mt-6 text-xs text-slate-300">
+            {institution.curriculum} · Semester {institution.semester} · KKM{' '}
+            <span className="font-mono tabular-nums">{institution.kkmDefault}</span>
+          </p>
+        </div>
+      </div>
+
+      {/* Right Auth Form */}
+      <div className="flex flex-col items-center justify-center px-4 py-10 sm:px-8 lg:col-span-7">
+        <div className="w-full max-w-md">
+          {/* Mobile Brand Header */}
+          <div className="mb-6 lg:hidden">
+            <p className="text-xl font-bold tracking-tight text-slate-900">RuangAjar</p>
+            <p className="text-xs text-slate-500">
+              {institution.name} · {institution.academicYear}
+            </p>
+          </div>
+
+          <div className="rounded-lg border border-slate-200 bg-white p-6 sm:p-8">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <h2 className="text-xl font-semibold text-slate-900">
+                  {mode === 'login' ? 'Masuk ke Akun LMS' : 'Daftar Akun Baru'}
+                </h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  {mode === 'login'
+                    ? 'Gunakan email sekolah atau NISN/NIP terdaftar.'
+                    : 'Buat akun siswa atau guru baru untuk langsung bergabung.'}
+                </p>
+              </div>
+            </div>
+
+            {/* Mode Switcher */}
+            <div className="mt-5 grid grid-cols-2 gap-1 rounded-md bg-slate-100 p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('login');
+                  setError(null);
+                }}
+                className={`whitespace-nowrap shrink-0 rounded px-3 py-2 text-xs font-medium transition-colors ${
+                  mode === 'login'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Masuk
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('register');
+                  setError(null);
+                }}
+                className={`whitespace-nowrap shrink-0 rounded px-3 py-2 text-xs font-medium transition-colors ${
+                  mode === 'register'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Daftar Akun
+              </button>
+            </div>
+
+            {error && (
+              <div className="mt-4 rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
+                {error}
+              </div>
+            )}
+
+            {mode === 'login' ? (
+              <form onSubmit={handleLoginSubmit} className="mt-5 space-y-4">
+                <div>
+                  <label
+                    htmlFor="login-id"
+                    className="block text-xs font-medium text-slate-700"
+                  >
+                    Email atau NISN / NIP
+                  </label>
+                  <input
+                    id="login-id"
+                    required
+                    type="text"
+                    value={identifier}
+                    onChange={(e) => setIdentifier(e.target.value)}
+                    placeholder="contoh: alya.rahmadani@siswa.sman3nusantara.sch.id"
+                    className="mt-1 w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="login-pw"
+                    className="block text-xs font-medium text-slate-700"
+                  >
+                    Kata Sandi
+                  </label>
+                  <div className="relative mt-1">
+                    <input
+                      id="login-pw"
+                      required
+                      type={showPassword ? 'text' : 'password'}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Masukkan kata sandi"
+                      className="w-full rounded-md border border-slate-200 bg-white py-2 pl-3 pr-10 text-sm text-slate-900 placeholder:text-slate-400"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label="Tampilkan kata sandi"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-[#0F766E] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#115E59] disabled:opacity-60 transition-colors"
+                >
+                  <LogIn className="h-4 w-4" />
+                  {submitting ? 'Memeriksa...' : 'Masuk'}
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleRegisterSubmit} className="mt-5 space-y-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700">
+                    Nama Lengkap
+                  </label>
+                  <input
+                    required
+                    type="text"
+                    value={regForm.name}
+                    onChange={(e) => setRegForm({ ...regForm, name: e.target.value })}
+                    placeholder="Nama lengkap sesuai data sekolah"
+                    className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700">Peran</label>
+                    <select
+                      value={regForm.role}
+                      onChange={(e) =>
+                        setRegForm({
+                          ...regForm,
+                          role: e.target.value as 'student' | 'teacher',
+                        })
+                      }
+                      className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+                    >
+                      <option value="student">Siswa</option>
+                      <option value="teacher">Guru</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700">
+                      {regForm.role === 'student' ? 'NISN' : 'NIP'}
+                    </label>
+                    <input
+                      required
+                      type="text"
+                      value={regForm.identifier}
+                      onChange={(e) =>
+                        setRegForm({ ...regForm, identifier: e.target.value })
+                      }
+                      className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 font-mono text-sm tabular-nums"
+                    />
+                  </div>
+                </div>
+                {regForm.role === 'student' ? (
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700">
+                      Kelas (Rombel)
+                    </label>
+                    <select
+                      value={regForm.classId}
+                      onChange={(e) => setRegForm({ ...regForm, classId: e.target.value })}
+                      className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+                    >
+                      {classes.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name} · {c.track}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ) : (
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700">
+                      Bidang Pengajaran
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Misal: Kimia & Praktikum"
+                      value={regForm.specialty}
+                      onChange={(e) =>
+                        setRegForm({ ...regForm, specialty: e.target.value })
+                      }
+                      className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+                    />
+                  </div>
+                )}
+                <div>
+                  <label className="block text-xs font-medium text-slate-700">Email</label>
+                  <input
+                    required
+                    type="email"
+                    value={regForm.email}
+                    onChange={(e) => setRegForm({ ...regForm, email: e.target.value })}
+                    placeholder="nama@sman3nusantara.sch.id"
+                    className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700">
+                      Kata Sandi
+                    </label>
+                    <input
+                      required
+                      type="password"
+                      minLength={6}
+                      value={regForm.password}
+                      onChange={(e) =>
+                        setRegForm({ ...regForm, password: e.target.value })
+                      }
+                      className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700">
+                      Ulangi Sandi
+                    </label>
+                    <input
+                      required
+                      type="password"
+                      minLength={6}
+                      value={regForm.confirmPassword}
+                      onChange={(e) =>
+                        setRegForm({ ...regForm, confirmPassword: e.target.value })
+                      }
+                      className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+                    />
+                  </div>
+                </div>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-[#0F766E] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#115E59] disabled:opacity-60 transition-colors"
+                >
+                  <UserPlus className="h-4 w-4" />
+                  {submitting ? 'Mendaftarkan...' : 'Buat Akun & Masuk'}
+                </button>
+              </form>
+            )}
+          </div>
+
+          {/* Quick Demo Switcher */}
+          {mode === 'login' && demoAccounts.length > 0 && (
+            <div className="mt-6 rounded-lg border border-slate-200 bg-white">
+              <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+                <p className="text-xs font-semibold text-slate-900">Masuk Cepat Akun Contoh</p>
+                <p className="font-mono text-[11px] text-slate-500">
+                  Sandi: {DEFAULT_DEMO_PASSWORD}
+                </p>
+              </div>
+              <div className="divide-y divide-slate-100">
+                {demoAccounts.map((acc) => {
+                  const cls = acc.classId
+                    ? classes.find((c) => c.id === acc.classId)?.name
+                    : undefined;
+                  return (
+                    <button
+                      key={acc.id}
+                      type="button"
+                      onClick={() => onQuickLogin(acc.id)}
+                      className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-slate-50 transition-colors"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-medium text-slate-900">
+                          {acc.name}
+                        </p>
+                        <p className="truncate text-[11px] text-slate-500">
+                          {ROLE_TEXT[acc.role]}
+                          {cls ? ` · ${cls}` : acc.specialty ? ` · ${acc.specialty}` : ''}
+                        </p>
+                      </div>
+                      <span className="shrink-0 text-xs font-medium text-[#0F766E]">
+                        Masuk
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

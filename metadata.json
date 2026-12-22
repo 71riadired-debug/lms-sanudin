@@ -1,0 +1,6 @@
+{
+  "name": "RuangAjar LMS",
+  "description": "Sistem manajemen pembelajaran siswa terstruktur untuk mengelola kurikulum, kelas, modul materi, tugas dengan rubrik penilaian, presensi, dan rapor akademik.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

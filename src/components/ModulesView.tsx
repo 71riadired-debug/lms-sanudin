@@ -1,0 +1,603 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { Check, ChevronDown, ChevronRight, Plus, Trash2 } from 'lucide-react';
+import type {
+  LMSState,
+  LearningModule,
+  LessonItem,
+  LessonType,
+  Role,
+} from '../types/lms';
+import { formatDateID, generateId } from '../utils/storage';
+import { ConfirmModal } from './ConfirmModal';
+
+interface ModulesViewProps {
+  state: LMSState;
+  role: Role;
+  activeStudentId: string;
+  initialSubjectId?: string;
+  onUpdateState: (updater: (prev: LMSState) => LMSState) => void;
+}
+
+export const ModulesView: React.FC<ModulesViewProps> = ({
+  state,
+  role,
+  activeStudentId,
+  initialSubjectId,
+  onUpdateState,
+}) => {
+  const canEdit = role === 'admin' || role === 'teacher';
+  const [subjectFilter, setSubjectFilter] = useState<string>(initialSubjectId ?? 'all');
+  const [openLessonId, setOpenLessonId] = useState<string | null>(null);
+  const [openModuleIds, setOpenModuleIds] = useState<Record<string, boolean>>(() => {
+    const map: Record<string, boolean> = {};
+    state.modules.forEach((m) => (map[m.id] = true));
+    return map;
+  });
+  const [showAddModule, setShowAddModule] = useState(false);
+  const [addLessonModuleId, setAddLessonModuleId] = useState<string | null>(null);
+  const [deleteModuleTarget, setDeleteModuleTarget] = useState<LearningModule | null>(null);
+
+  const [moduleForm, setModuleForm] = useState({
+    subjectId: initialSubjectId ?? state.subjects[0]?.id ?? '',
+    title: '',
+    objective: '',
+    status: 'Terbit' as 'Terbit' | 'Draf',
+  });
+
+  const [lessonForm, setLessonForm] = useState({
+    title: '',
+    type: 'Bacaan' as LessonType,
+    durationMinutes: 20,
+    content: '',
+    resourceLabel: '',
+  });
+
+  useEffect(() => {
+    if (initialSubjectId) {
+      setSubjectFilter(initialSubjectId);
+      setModuleForm((prev) => ({ ...prev, subjectId: initialSubjectId }));
+    }
+  }, [initialSubjectId]);
+
+  const activeStudent = state.users.find((u) => u.id === activeStudentId);
+
+  const visibleModules = useMemo(() => {
+    return state.modules
+      .filter((mod) => {
+        if (role === 'student' && mod.status === 'Draf') return false;
+        if (role === 'student' && activeStudent?.classId) {
+          const sub = state.subjects.find((s) => s.id === mod.subjectId);
+          if (sub && sub.classId !== activeStudent.classId && subjectFilter === 'all') {
+            return false;
+          }
+        }
+        if (subjectFilter !== 'all' && mod.subjectId !== subjectFilter) return false;
+        return true;
+      })
+      .sort((a, b) => a.chapterNumber - b.chapterNumber);
+  }, [state.modules, state.subjects, role, activeStudent, subjectFilter]);
+
+  const handleToggleComplete = (moduleId: string, lessonId: string) => {
+    onUpdateState((prev) => ({
+      ...prev,
+      modules: prev.modules.map((mod) =>
+        mod.id !== moduleId
+          ? mod
+          : {
+              ...mod,
+              lessons: mod.lessons.map((les) => {
+                if (les.id !== lessonId) return les;
+                const exists = les.completedByStudentIds.includes(activeStudentId);
+                return {
+                  ...les,
+                  completedByStudentIds: exists
+                    ? les.completedByStudentIds.filter((id) => id !== activeStudentId)
+                    : [...les.completedByStudentIds, activeStudentId],
+                };
+              }),
+            }
+      ),
+    }));
+  };
+
+  const handleToggleStatus = (moduleId: string) => {
+    onUpdateState((prev) => ({
+      ...prev,
+      modules: prev.modules.map((m) =>
+        m.id === moduleId
+          ? {
+              ...m,
+              status: m.status === 'Terbit' ? 'Draf' : 'Terbit',
+              updatedAt: '2026-12-22',
+            }
+          : m
+      ),
+    }));
+  };
+
+  const handleAddModule = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!moduleForm.title.trim() || !moduleForm.subjectId) return;
+    const sameSubjectMods = state.modules.filter((m) => m.subjectId === moduleForm.subjectId);
+    const newMod: LearningModule = {
+      id: generateId('mod'),
+      subjectId: moduleForm.subjectId,
+      chapterNumber: sameSubjectMods.length + 1,
+      title: moduleForm.title.trim(),
+      objective:
+        moduleForm.objective.trim() || 'Tujuan pembelajaran untuk penguasaan kompetensi bab ini.',
+      status: moduleForm.status,
+      updatedAt: '2026-12-22',
+      lessons: [],
+    };
+    onUpdateState((prev) => ({
+      ...prev,
+      modules: [...prev.modules, newMod],
+    }));
+    setOpenModuleIds((prev) => ({ ...prev, [newMod.id]: true }));
+    setModuleForm({
+      subjectId: moduleForm.subjectId,
+      title: '',
+      objective: '',
+      status: 'Terbit',
+    });
+    setShowAddModule(false);
+  };
+
+  const handleAddLesson = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!addLessonModuleId || !lessonForm.title.trim()) return;
+    const newLesson: LessonItem = {
+      id: generateId('les'),
+      title: lessonForm.title.trim(),
+      type: lessonForm.type,
+      durationMinutes: Math.max(5, Number(lessonForm.durationMinutes) || 20),
+      content:
+        lessonForm.content.trim() ||
+        'Ringkasan materi pembelajaran untuk dibaca dan didiskusikan bersama di kelas.',
+      resourceLabel: lessonForm.resourceLabel.trim() || undefined,
+      completedByStudentIds: [],
+    };
+    onUpdateState((prev) => ({
+      ...prev,
+      modules: prev.modules.map((m) =>
+        m.id === addLessonModuleId
+          ? { ...m, updatedAt: '2026-12-22', lessons: [...m.lessons, newLesson] }
+          : m
+      ),
+    }));
+    setOpenModuleIds((prev) => ({ ...prev, [addLessonModuleId]: true }));
+    setOpenLessonId(newLesson.id);
+    setLessonForm({
+      title: '',
+      type: 'Bacaan',
+      durationMinutes: 20,
+      content: '',
+      resourceLabel: '',
+    });
+    setAddLessonModuleId(null);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+            Materi & Modul Belajar
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Susunan bab, tujuan pembelajaran, dan aktivitas belajar terstruktur per mata pelajaran.
+          </p>
+        </div>
+        {canEdit && (
+          <button
+            type="button"
+            onClick={() => setShowAddModule(true)}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-md bg-[#0F766E] px-4 py-2 text-sm font-medium text-white hover:bg-[#115E59] transition-colors"
+          >
+            <Plus className="h-4 w-4" />
+            Tambah Modul Bab
+          </button>
+        )}
+      </div>
+
+      {/* Subject filter */}
+      <div className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-200/70 p-1">
+        <button
+          type="button"
+          onClick={() => setSubjectFilter('all')}
+          className={`whitespace-nowrap shrink-0 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+            subjectFilter === 'all'
+              ? 'bg-white text-slate-900 shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          Semua Mapel
+        </button>
+        {state.subjects.map((sub) => (
+          <button
+            key={sub.id}
+            type="button"
+            onClick={() => setSubjectFilter(sub.id)}
+            className={`whitespace-nowrap shrink-0 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+              subjectFilter === sub.id
+                ? 'bg-white text-slate-900 shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            {sub.name}
+          </button>
+        ))}
+      </div>
+
+      {/* Module list */}
+      {visibleModules.length === 0 ? (
+        <div className="rounded-lg border border-slate-200 bg-white px-6 py-12 text-center">
+          <p className="text-sm font-medium text-slate-900">Belum ada modul yang tersedia</p>
+          <p className="mt-1 text-xs text-slate-500">
+            Pilih mata pelajaran lain atau tambahkan bab pembelajaran baru.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {visibleModules.map((mod) => {
+            const sub = state.subjects.find((s) => s.id === mod.subjectId);
+            const isOpen = !!openModuleIds[mod.id];
+            const completedCount = mod.lessons.filter((l) =>
+              l.completedByStudentIds.includes(activeStudentId)
+            ).length;
+
+            return (
+              <section
+                key={mod.id}
+                className="overflow-hidden rounded-lg border border-slate-200 bg-white"
+              >
+                <div className="flex flex-col gap-3 border-b border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setOpenModuleIds((prev) => ({ ...prev, [mod.id]: !prev[mod.id] }))
+                    }
+                    className="flex min-w-0 items-start gap-2.5 text-left"
+                  >
+                    <span className="mt-0.5 text-slate-400">
+                      {isOpen ? (
+                        <ChevronDown className="h-4 w-4" />
+                      ) : (
+                        <ChevronRight className="h-4 w-4" />
+                      )}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-xs text-slate-500">
+                        {sub?.name ?? '-'} · Bab {mod.chapterNumber} ·{' '}
+                        <span
+                          className={
+                            mod.status === 'Terbit' ? 'text-emerald-700' : 'text-amber-700'
+                          }
+                        >
+                          {mod.status}
+                        </span>{' '}
+                        · Diperbarui <span className="font-mono tabular-nums">{formatDateID(mod.updatedAt)}</span>
+                      </p>
+                      <h2 className="mt-0.5 text-base font-semibold text-slate-900">
+                        {mod.title}
+                      </h2>
+                    </div>
+                  </button>
+                  <div className="flex shrink-0 items-center gap-2 pl-6 sm:pl-0">
+                    {role === 'student' ? (
+                      <span className="font-mono text-xs text-slate-600 tabular-nums">
+                        {completedCount}/{mod.lessons.length} selesai
+                      </span>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleStatus(mod.id)}
+                          className="whitespace-nowrap shrink-0 rounded-md border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+                        >
+                          {mod.status === 'Terbit' ? 'Jadikan Draf' : 'Terbitkan'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setAddLessonModuleId(mod.id)}
+                          className="whitespace-nowrap shrink-0 rounded-md border border-slate-200 px-3 py-1.5 text-xs font-medium text-[#0F766E] hover:bg-[#F0FDFA] transition-colors"
+                        >
+                          + Aktivitas
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Hapus ${mod.title}`}
+                          onClick={() => setDeleteModuleTarget(mod)}
+                          className="rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-700 transition-colors"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {isOpen && (
+                  <div>
+                    <p className="border-b border-slate-100 bg-slate-50/70 px-5 py-3 text-xs leading-relaxed text-slate-600">
+                      <span className="font-medium text-slate-800">Tujuan Pembelajaran:</span>{' '}
+                      {mod.objective}
+                    </p>
+                    {mod.lessons.length === 0 ? (
+                      <p className="px-5 py-6 text-center text-xs text-slate-500">
+                        Belum ada aktivitas dalam bab ini.
+                      </p>
+                    ) : (
+                      <div className="divide-y divide-slate-100">
+                        {mod.lessons.map((les, idx) => {
+                          const isCompleted = les.completedByStudentIds.includes(activeStudentId);
+                          const isExpanded = openLessonId === les.id;
+                          return (
+                            <div key={les.id} className="px-5 py-3.5">
+                              <div className="flex items-center justify-between gap-3">
+                                <button
+                                  type="button"
+                                  onClick={() => setOpenLessonId(isExpanded ? null : les.id)}
+                                  className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                                >
+                                  <span className="font-mono text-xs text-slate-400 tabular-nums">
+                                    {String(idx + 1).padStart(2, '0')}
+                                  </span>
+                                  <div className="min-w-0">
+                                    <p className="truncate text-sm font-medium text-slate-900">
+                                      {les.title}
+                                    </p>
+                                    <p className="text-xs text-slate-500">
+                                      {les.type} ·{' '}
+                                      <span className="tabular-nums">
+                                        {les.durationMinutes} menit
+                                      </span>
+                                      {les.resourceLabel ? ` · ${les.resourceLabel}` : ''}
+                                    </p>
+                                  </div>
+                                </button>
+                                <div className="flex shrink-0 items-center gap-2">
+                                  {role === 'student' ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleToggleComplete(mod.id, les.id)}
+                                      className={`inline-flex items-center gap-1 whitespace-nowrap shrink-0 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                                        isCompleted
+                                          ? 'border border-emerald-200 bg-emerald-50 text-emerald-800'
+                                          : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                                      }`}
+                                    >
+                                      {isCompleted && <Check className="h-3.5 w-3.5" />}
+                                      {isCompleted ? 'Selesai' : 'Tandai Selesai'}
+                                    </button>
+                                  ) : (
+                                    <span className="font-mono text-xs text-slate-500 tabular-nums">
+                                      {les.completedByStudentIds.length} siswa selesai
+                                    </span>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => setOpenLessonId(isExpanded ? null : les.id)}
+                                    className="whitespace-nowrap shrink-0 rounded-md px-2.5 py-1.5 text-xs font-medium text-[#0F766E] hover:bg-[#F0FDFA] transition-colors"
+                                  >
+                                    {isExpanded ? 'Tutup' : 'Buka'}
+                                  </button>
+                                </div>
+                              </div>
+                              {isExpanded && (
+                                <div className="mt-3 rounded-md border border-slate-200 bg-slate-50/70 p-4 text-sm leading-relaxed text-slate-700">
+                                  {les.content}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </section>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Add Module Modal */}
+      {showAddModule && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <form
+            onSubmit={handleAddModule}
+            className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-6 shadow-sm"
+          >
+            <h3 className="text-base font-semibold text-slate-900">Tambah Modul Bab Baru</h3>
+            <div className="mt-4 space-y-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-600">Mata Pelajaran</label>
+                <select
+                  value={moduleForm.subjectId}
+                  onChange={(e) => setModuleForm({ ...moduleForm, subjectId: e.target.value })}
+                  className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+                >
+                  {state.subjects.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({s.code})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600">Judul Bab</label>
+                <input
+                  required
+                  type="text"
+                  placeholder="Misal: Fungsi Trigonometri Dasar"
+                  value={moduleForm.title}
+                  onChange={(e) => setModuleForm({ ...moduleForm, title: e.target.value })}
+                  className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600">Tujuan Pembelajaran</label>
+                <textarea
+                  rows={2}
+                  value={moduleForm.objective}
+                  onChange={(e) => setModuleForm({ ...moduleForm, objective: e.target.value })}
+                  className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600">Status Publikasi</label>
+                <select
+                  value={moduleForm.status}
+                  onChange={(e) =>
+                    setModuleForm({
+                      ...moduleForm,
+                      status: e.target.value as 'Terbit' | 'Draf',
+                    })
+                  }
+                  className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+                >
+                  <option value="Terbit">Terbit</option>
+                  <option value="Draf">Draf</option>
+                </select>
+              </div>
+            </div>
+            <div className="mt-6 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowAddModule(false)}
+                className="rounded-md border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                className="rounded-md bg-[#0F766E] px-4 py-2 text-sm font-medium text-white hover:bg-[#115E59]"
+              >
+                Simpan Modul
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Add Lesson Modal */}
+      {addLessonModuleId && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <form
+            onSubmit={handleAddLesson}
+            className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-6 shadow-sm"
+          >
+            <h3 className="text-base font-semibold text-slate-900">Tambah Aktivitas Belajar</h3>
+            <div className="mt-4 space-y-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-600">Judul Materi</label>
+                <input
+                  required
+                  type="text"
+                  placeholder="Misal: Pembahasan Latihan Soal"
+                  value={lessonForm.title}
+                  onChange={(e) => setLessonForm({ ...lessonForm, title: e.target.value })}
+                  className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-600">Jenis Aktivitas</label>
+                  <select
+                    value={lessonForm.type}
+                    onChange={(e) =>
+                      setLessonForm({ ...lessonForm, type: e.target.value as LessonType })
+                    }
+                    className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+                  >
+                    <option value="Bacaan">Bacaan</option>
+                    <option value="Video">Video</option>
+                    <option value="Praktikum">Praktikum</option>
+                    <option value="Diskusi">Diskusi</option>
+                    <option value="Kuis">Kuis</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600">Durasi (menit)</label>
+                  <input
+                    type="number"
+                    min={5}
+                    max={180}
+                    value={lessonForm.durationMinutes}
+                    onChange={(e) =>
+                      setLessonForm({ ...lessonForm, durationMinutes: Number(e.target.value) })
+                    }
+                    className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 font-mono text-sm tabular-nums"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600">Label Lampiran (opsional)</label>
+                <input
+                  type="text"
+                  placeholder="Misal: Modul PDF · 2,1 MB"
+                  value={lessonForm.resourceLabel}
+                  onChange={(e) =>
+                    setLessonForm({ ...lessonForm, resourceLabel: e.target.value })
+                  }
+                  className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600">Isi / Ringkasan Materi</label>
+                <textarea
+                  rows={3}
+                  value={lessonForm.content}
+                  onChange={(e) => setLessonForm({ ...lessonForm, content: e.target.value })}
+                  className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+                />
+              </div>
+            </div>
+            <div className="mt-6 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setAddLessonModuleId(null)}
+                className="rounded-md border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                className="rounded-md bg-[#0F766E] px-4 py-2 text-sm font-medium text-white hover:bg-[#115E59]"
+              >
+                Simpan Aktivitas
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      <ConfirmModal
+        open={!!deleteModuleTarget}
+        title="Hapus modul pembelajaran?"
+        description={`Modul "${deleteModuleTarget?.title ?? ''}" beserta seluruh aktivitas di dalamnya akan dihapus.`}
+        confirmLabel="Hapus Modul"
+        danger
+        onCancel={() => setDeleteModuleTarget(null)}
+        onConfirm={() => {
+          if (!deleteModuleTarget) return;
+          onUpdateState((prev) => ({
+            ...prev,
+            modules: prev.modules.filter((m) => m.id !== deleteModuleTarget.id),
+          }));
+          setDeleteModuleTarget(null);
+        }}
+      />
+    </div>
+  );
+};
