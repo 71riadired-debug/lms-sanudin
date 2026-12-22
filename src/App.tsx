@@ -9,6 +9,7 @@ import {
   BookOpen,
   CalendarCheck,
   ClipboardList,
+  Database,
   GraduationCap,
   LayoutDashboard,
   Layers,
@@ -42,6 +43,7 @@ import { AssignmentsView } from './components/AssignmentsView';
 import { UsersView } from './components/UsersView';
 import { AttendanceView } from './components/AttendanceView';
 import { AnnouncementsView } from './components/AnnouncementsView';
+import { SheetsIntegrationView } from './components/SheetsIntegrationView';
 
 interface NavItem {
   id: NavSection;
@@ -58,6 +60,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'users', label: 'Siswa & Guru', icon: Users },
   { id: 'attendance', label: 'Presensi & Rapor', icon: CalendarCheck },
   { id: 'announcements', label: 'Pengumuman', icon: Bell },
+  { id: 'sheets', label: 'Database Sheets', icon: Database },
 ];
 
 const ROLE_LABELS: Record<Role, string> = {
@@ -335,7 +338,7 @@ export default function App() {
 
       {/* Primary navigation */}
       <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-4" aria-label="Menu utama LMS">
-        {NAV_ITEMS.map((item) => {
+        {NAV_ITEMS.filter((item) => item.id !== 'sheets' || role !== 'student').map((item) => {
           const Icon = item.icon;
           const active = activeSection === item.id;
           return (
@@ -518,6 +521,13 @@ export default function App() {
               state={lmsState}
               role={role}
               onUpdateState={handleUpdateState}
+            />
+          )}
+          {activeSection === 'sheets' && (
+            <SheetsIntegrationView
+              state={lmsState}
+              role={role}
+              onReplaceState={(next) => setLmsState(next)}
             />
           )}
         </main>

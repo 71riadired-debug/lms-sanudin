@@ -8,7 +8,8 @@ export type NavSection =
   | 'assignments'
   | 'users'
   | 'attendance'
-  | 'announcements';
+  | 'announcements'
+  | 'sheets';
 
 export interface InstitutionInfo {
   name: string;
