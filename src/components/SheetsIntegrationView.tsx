@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
@@ -6,10 +6,16 @@ import {
   Copy,
   Database,
   Download,
+  FileSpreadsheet,
   RefreshCw,
+  Upload,
 } from 'lucide-react';
 import appsScriptCode from '../../google-apps-script/Code.gs?raw';
 import type { LMSState, Role } from '../types/lms';
+import {
+  downloadExcelTemplate,
+  importExcelToState,
+} from '../utils/excelTemplate';
 import {
   getSheetsStatus,
   initSheetsTabs,
@@ -44,6 +50,7 @@ export const SheetsIntegrationView: React.FC<SheetsIntegrationViewProps> = ({
   const [copied, setCopied] = useState(false);
   const [showPullConfirm, setShowPullConfirm] = useState(false);
   const [showPushConfirm, setShowPushConfirm] = useState(false);
+  const excelInputRef = useRef<HTMLInputElement>(null);
 
   const canSync = role === 'admin' || role === 'teacher';
 
@@ -143,6 +150,42 @@ export const SheetsIntegrationView: React.FC<SheetsIntegrationViewProps> = ({
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadTemplate = async (includeData: boolean) => {
+    setBusyAction(includeData ? 'xls-data' : 'xls-blank');
+    try {
+      await downloadExcelTemplate(state, includeData);
+      showMessage(
+        'ok',
+        includeData
+          ? 'File Excel berisi data LMS saat ini berhasil diunduh.'
+          : 'Template Excel kosong (9 tab + Panduan) berhasil diunduh.'
+      );
+    } catch {
+      showMessage('err', 'Gagal membuat file Excel. Silakan coba lagi.');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleImportExcel = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setBusyAction('xls-import');
+    try {
+      const next = await importExcelToState(file, state);
+      onReplaceState(next);
+      showMessage('ok', `Data dari "${file.name}" berhasil dimuat ke LMS.`);
+    } catch (err) {
+      showMessage(
+        'err',
+        err instanceof Error ? err.message : 'Gagal membaca file Excel.'
+      );
+    } finally {
+      setBusyAction(null);
+      e.target.value = '';
+    }
   };
 
   const sheetSchema = [
@@ -267,6 +310,59 @@ export const SheetsIntegrationView: React.FC<SheetsIntegrationViewProps> = ({
               <p className="mt-1 text-xs leading-relaxed text-slate-500">{item.desc}</p>
             </div>
           ))}
+        </div>
+      </section>
+
+      {/* Excel Template Section */}
+      <section className="rounded-lg border border-slate-200 bg-white p-6">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <p className="text-xs font-medium text-slate-500">Template Spreadsheet (.xlsx)</p>
+            <h2 className="mt-1 text-base font-semibold text-slate-900">
+              Unduh & Impor Template Excel (9 Tab Siap Pakai)
+            </h2>
+            <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-500">
+              Berisi tab <span className="font-mono">Panduan</span> dan 9 tab struktur LMS lengkap dengan header beku & lebar kolom rapi. Unggah langsung ke Google Drive lalu buka dengan Google Sheets untuk memulai database.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              ref={excelInputRef}
+              type="file"
+              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              onChange={handleImportExcel}
+              className="hidden"
+            />
+            <button
+              type="button"
+              disabled={busyAction !== null}
+              onClick={() => handleDownloadTemplate(false)}
+              className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-md border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition-colors"
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5" />
+              {busyAction === 'xls-blank' ? 'Menyiapkan...' : 'Template Kosong (.xlsx)'}
+            </button>
+            <button
+              type="button"
+              disabled={busyAction !== null}
+              onClick={() => handleDownloadTemplate(true)}
+              className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-md bg-[#0F766E] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#115E59] disabled:opacity-50 transition-colors"
+            >
+              <Download className="h-3.5 w-3.5" />
+              {busyAction === 'xls-data' ? 'Menyiapkan...' : 'Unduh Data LMS (.xlsx)'}
+            </button>
+            {canSync && (
+              <button
+                type="button"
+                disabled={busyAction !== null}
+                onClick={() => excelInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-md border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition-colors"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                {busyAction === 'xls-import' ? 'Mengimpor...' : 'Impor Excel'}
+              </button>
+            )}
+          </div>
         </div>
       </section>
 
