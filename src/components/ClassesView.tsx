@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { BookOpen, Plus, Search } from 'lucide-react';
-import type { LMSState, NavSection, Role, Subject } from '../types/lms';
+import { BookOpen, Pencil, Plus, Search } from 'lucide-react';
+import type { ClassRoom, LMSState, NavSection, Role, Subject } from '../types/lms';
 import { generateId } from '../utils/storage';
 
 interface ClassesViewProps {
@@ -21,6 +21,9 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
   const [selectedClassId, setSelectedClassId] = useState<string>('all');
   const [search, setSearch] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
+  const [editingSubjectId, setEditingSubjectId] = useState<string | null>(null);
+  const [editingClassId, setEditingClassId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [form, setForm] = useState({
     code: '',
     name: '',
@@ -31,7 +34,16 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
     schedule: 'Kamis 08:15 · Jumat 10:00',
     description: '',
   });
+  const [classForm, setClassForm] = useState({
+    name: '',
+    gradeLevel: '10' as ClassRoom['gradeLevel'],
+    track: '',
+    homeroomTeacherId: '',
+    room: '',
+    capacity: 32,
+  });
 
+  const canEdit = role === 'admin' || role === 'teacher';
   const activeStudent = state.users.find((u) => u.id === activeStudentId);
   const teachers = state.users.filter((u) => u.role === 'teacher');
 
@@ -55,37 +67,128 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
     });
   }, [state.subjects, state.users, role, activeStudent, selectedClassId, search]);
 
-  const handleAddSubject = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!form.name.trim() || !form.classId) return;
-    const newSub: Subject = {
-      id: generateId('sub'),
-      code: (form.code.trim() || form.name.slice(0, 3)).toUpperCase(),
-      name: form.name.trim(),
-      classId: form.classId,
-      teacherId: form.teacherId || teachers[0]?.id || '',
-      credits: Math.max(1, Number(form.credits) || 3),
-      kkm: Math.max(50, Math.min(100, Number(form.kkm) || 75)),
-      schedule: form.schedule.trim() || 'Terjadwal',
-      description:
-        form.description.trim() ||
-        'Capaian pembelajaran dan rangkaian modul terstruktur sesuai kurikulum aktif.',
-    };
-    onUpdateState((prev) => ({
-      ...prev,
-      subjects: [...prev.subjects, newSub],
-    }));
+  const flashNotice = (msg: string) => {
+    setNotice(msg);
+    window.setTimeout(() => setNotice(null), 3000);
+  };
+
+  const openAddSubject = () => {
+    setEditingSubjectId(null);
     setForm({
       code: '',
       name: '',
-      classId: state.classes[0]?.id ?? '',
+      classId: selectedClassId !== 'all' ? selectedClassId : state.classes[0]?.id ?? '',
       teacherId: teachers[0]?.id ?? '',
       credits: 3,
       kkm: state.institution.kkmDefault,
       schedule: 'Kamis 08:15 · Jumat 10:00',
       description: '',
     });
+    setShowAddModal(true);
+  };
+
+  const openEditSubject = (sub: Subject) => {
+    setEditingSubjectId(sub.id);
+    setForm({
+      code: sub.code,
+      name: sub.name,
+      classId: sub.classId,
+      teacherId: sub.teacherId,
+      credits: sub.credits,
+      kkm: sub.kkm,
+      schedule: sub.schedule,
+      description: sub.description,
+    });
+    setShowAddModal(true);
+  };
+
+  const handleSaveSubject = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.name.trim() || !form.classId) return;
+    const code = (form.code.trim() || form.name.slice(0, 3)).toUpperCase();
+    const credits = Math.max(1, Number(form.credits) || 3);
+    const kkm = Math.max(50, Math.min(100, Number(form.kkm) || 75));
+    const schedule = form.schedule.trim() || 'Terjadwal';
+    const description =
+      form.description.trim() ||
+      'Capaian pembelajaran dan rangkaian modul terstruktur sesuai kurikulum aktif.';
+
+    if (editingSubjectId) {
+      onUpdateState((prev) => ({
+        ...prev,
+        subjects: prev.subjects.map((s) =>
+          s.id === editingSubjectId
+            ? {
+                ...s,
+                code,
+                name: form.name.trim(),
+                classId: form.classId,
+                teacherId: form.teacherId || s.teacherId,
+                credits,
+                kkm,
+                schedule,
+                description,
+              }
+            : s
+        ),
+      }));
+      flashNotice(`Mata pelajaran "${form.name.trim()}" berhasil diperbarui.`);
+    } else {
+      const newSub: Subject = {
+        id: generateId('sub'),
+        code,
+        name: form.name.trim(),
+        classId: form.classId,
+        teacherId: form.teacherId || teachers[0]?.id || '',
+        credits,
+        kkm,
+        schedule,
+        description,
+      };
+      onUpdateState((prev) => ({
+        ...prev,
+        subjects: [...prev.subjects, newSub],
+      }));
+      flashNotice(`Mata pelajaran "${newSub.name}" berhasil ditambahkan.`);
+    }
+
+    setEditingSubjectId(null);
     setShowAddModal(false);
+  };
+
+  const openEditClass = (cls: ClassRoom) => {
+    setEditingClassId(cls.id);
+    setClassForm({
+      name: cls.name,
+      gradeLevel: cls.gradeLevel,
+      track: cls.track,
+      homeroomTeacherId: cls.homeroomTeacherId,
+      room: cls.room,
+      capacity: cls.capacity,
+    });
+  };
+
+  const handleSaveClass = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingClassId || !classForm.name.trim()) return;
+    onUpdateState((prev) => ({
+      ...prev,
+      classes: prev.classes.map((c) =>
+        c.id === editingClassId
+          ? {
+              ...c,
+              name: classForm.name.trim(),
+              gradeLevel: classForm.gradeLevel,
+              track: classForm.track.trim() || 'Umum',
+              homeroomTeacherId: classForm.homeroomTeacherId || c.homeroomTeacherId,
+              room: classForm.room.trim() || '-',
+              capacity: Math.max(10, Math.min(60, Number(classForm.capacity) || 32)),
+            }
+          : c
+      ),
+    }));
+    flashNotice(`Data kelas "${classForm.name.trim()}" berhasil diperbarui.`);
+    setEditingClassId(null);
   };
 
   return (
@@ -99,10 +202,10 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
             Kelola daftar mata pelajaran aktif, guru pengampu, jadwal, serta akses ke modul kurikulum.
           </p>
         </div>
-        {(role === 'admin' || role === 'teacher') && (
+        {canEdit && (
           <button
             type="button"
-            onClick={() => setShowAddModal(true)}
+            onClick={openAddSubject}
             className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-md bg-[#0F766E] px-4 py-2 text-sm font-medium text-white hover:bg-[#115E59] transition-colors"
           >
             <Plus className="h-4 w-4" />
@@ -110,6 +213,63 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
           </button>
         )}
       </div>
+
+      {notice && (
+        <div className="rounded-md border border-[#0F766E]/30 bg-[#F0FDFA] px-4 py-2.5 text-sm text-[#0F766E]">
+          {notice}
+        </div>
+      )}
+
+      {/* Editable Rombongan Belajar strip (Admin & Teacher only) */}
+      {canEdit && state.classes.length > 0 && (
+        <section className="rounded-lg border border-slate-200 bg-white p-4">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="text-xs font-semibold text-slate-900">
+              Data Rombongan Belajar ({state.classes.length} kelas)
+            </h2>
+          </div>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+            {state.classes.map((cls) => {
+              const homeroom = state.users.find((u) => u.id === cls.homeroomTeacherId);
+              const count = state.users.filter(
+                (u) => u.role === 'student' && u.classId === cls.id
+              ).length;
+              return (
+                <div
+                  key={cls.id}
+                  className="flex items-start justify-between gap-3 rounded-md border border-slate-200 bg-slate-50/60 p-3.5"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-slate-900">{cls.name}</p>
+                    <p className="mt-0.5 truncate text-xs text-slate-500">
+                      Tingkat {cls.gradeLevel} · {cls.track}
+                    </p>
+                    <p className="mt-1 text-[11px] text-slate-600">
+                      Ruang {cls.room} ·{' '}
+                      <span className="font-mono tabular-nums">
+                        {count}/{cls.capacity}
+                      </span>{' '}
+                      siswa
+                    </p>
+                    <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                      Wali: {homeroom?.name ?? '-'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label={`Edit kelas ${cls.name}`}
+                    onClick={() => openEditClass(cls)}
+                    className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    Edit
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Filter bar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -234,6 +394,17 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
                         )}
                       </div>
                       <div className="flex items-center gap-2">
+                        {canEdit && (
+                          <button
+                            type="button"
+                            aria-label={`Edit ${sub.name}`}
+                            onClick={() => openEditSubject(sub)}
+                            className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                            Edit
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => onNavigate('assignments', { subjectId: sub.id })}
@@ -258,7 +429,7 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
         </div>
       )}
 
-      {/* Add Subject Modal */}
+      {/* Add / Edit Subject Modal */}
       {showAddModal && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
@@ -266,10 +437,12 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
           aria-modal="true"
         >
           <form
-            onSubmit={handleAddSubject}
+            onSubmit={handleSaveSubject}
             className="w-full max-w-lg rounded-lg border border-slate-200 bg-white p-6 shadow-sm"
           >
-            <h3 className="text-base font-semibold text-slate-900">Tambah Mata Pelajaran</h3>
+            <h3 className="text-base font-semibold text-slate-900">
+              {editingSubjectId ? 'Edit Mata Pelajaran' : 'Tambah Mata Pelajaran'}
+            </h3>
             <div className="mt-4 space-y-3">
               <div className="grid grid-cols-3 gap-3">
                 <div>
@@ -371,7 +544,10 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
             <div className="mt-6 flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setShowAddModal(false)}
+                onClick={() => {
+                  setShowAddModal(false);
+                  setEditingSubjectId(null);
+                }}
                 className="rounded-md border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
               >
                 Batal
@@ -380,7 +556,118 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
                 type="submit"
                 className="rounded-md bg-[#0F766E] px-4 py-2 text-sm font-medium text-white hover:bg-[#115E59]"
               >
-                Simpan Mapel
+                {editingSubjectId ? 'Simpan Perubahan' : 'Simpan Mapel'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Edit Class Modal */}
+      {editingClassId && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <form
+            onSubmit={handleSaveClass}
+            className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-6 shadow-sm"
+          >
+            <h3 className="text-base font-semibold text-slate-900">Edit Data Kelas</h3>
+            <div className="mt-4 space-y-3">
+              <div className="grid grid-cols-3 gap-3">
+                <div className="col-span-2">
+                  <label className="block text-xs font-medium text-slate-600">Nama Kelas</label>
+                  <input
+                    required
+                    type="text"
+                    value={classForm.name}
+                    onChange={(e) => setClassForm({ ...classForm, name: e.target.value })}
+                    className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600">Tingkat</label>
+                  <select
+                    value={classForm.gradeLevel}
+                    onChange={(e) =>
+                      setClassForm({
+                        ...classForm,
+                        gradeLevel: e.target.value as ClassRoom['gradeLevel'],
+                      })
+                    }
+                    className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+                  >
+                    <option value="10">10</option>
+                    <option value="11">11</option>
+                    <option value="12">12</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600">Peminatan / Jurusan</label>
+                <input
+                  type="text"
+                  value={classForm.track}
+                  onChange={(e) => setClassForm({ ...classForm, track: e.target.value })}
+                  className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600">Wali Kelas</label>
+                <select
+                  value={classForm.homeroomTeacherId}
+                  onChange={(e) =>
+                    setClassForm({ ...classForm, homeroomTeacherId: e.target.value })
+                  }
+                  className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+                >
+                  {teachers.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-600">Ruang Kelas</label>
+                  <input
+                    type="text"
+                    value={classForm.room}
+                    onChange={(e) => setClassForm({ ...classForm, room: e.target.value })}
+                    className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600">Kapasitas Siswa</label>
+                  <input
+                    type="number"
+                    min={10}
+                    max={60}
+                    value={classForm.capacity}
+                    onChange={(e) =>
+                      setClassForm({ ...classForm, capacity: Number(e.target.value) })
+                    }
+                    className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 font-mono text-sm tabular-nums"
+                  />
+                </div>
+              </div>
+            </div>
+            <div className="mt-6 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingClassId(null)}
+                className="rounded-md border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                className="rounded-md bg-[#0F766E] px-4 py-2 text-sm font-medium text-white hover:bg-[#115E59]"
+              >
+                Simpan Perubahan
               </button>
             </div>
           </form>

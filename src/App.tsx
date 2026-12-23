@@ -398,15 +398,15 @@ export default function App() {
   );
 
   return (
-    <div className="min-h-screen bg-[#F6F8FA] text-[#0F172A] lg:flex">
+    <div className="min-h-screen bg-[#F6F8FA] text-[#0F172A] lg:flex print:block print:bg-white">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:sticky lg:top-0 lg:block lg:h-screen lg:w-64 lg:shrink-0 lg:border-r lg:border-slate-200 lg:bg-white">
+      <aside className="hidden lg:sticky lg:top-0 lg:block lg:h-screen lg:w-64 lg:shrink-0 lg:border-r lg:border-slate-200 lg:bg-white print:hidden">
         {sidebarContent}
       </aside>
 
       {/* Mobile Sidebar Drawer */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
+        <div className="fixed inset-0 z-50 flex lg:hidden print:hidden">
           <div
             className="fixed inset-0 bg-slate-900/40"
             onClick={() => setMobileMenuOpen(false)}
@@ -420,7 +420,7 @@ export default function App() {
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Bar Contract */}
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-8">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-8 print:hidden">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
@@ -452,7 +452,7 @@ export default function App() {
           </button>
         </header>
 
-        <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-8 sm:px-8">
+        <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-8 sm:px-8 print:max-w-none print:p-0">
           {activeSection === 'overview' && (
             <OverviewView
               state={lmsState}
