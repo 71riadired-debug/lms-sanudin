@@ -1,12 +1,85 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Calendar, Plus } from 'lucide-react';
-import type { Assignment, LMSState, Role, Submission } from '../types/lms';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Calendar, Download, FileText, Paperclip, Plus, Trash2, Upload } from 'lucide-react';
+import type {
+  Assignment,
+  LMSState,
+  Role,
+  Submission,
+  SubmissionAttachment,
+} from '../types/lms';
 import {
   calcPredicate,
   calcRubricScore,
   formatDateID,
   generateId,
 } from '../utils/storage';
+
+const MAX_FILES_PER_SUBMISSION = 3;
+const MAX_FILE_SIZE_BYTES = 1024 * 1024; // 1 MB per file
+const MAX_TOTAL_SIZE_BYTES = 2 * 1024 * 1024; // 2 MB total per submission
+const ALLOWED_EXTENSIONS = [
+  '.pdf',
+  '.doc',
+  '.docx',
+  '.xls',
+  '.xlsx',
+  '.ppt',
+  '.pptx',
+  '.txt',
+  '.jpg',
+  '.jpeg',
+  '.png',
+  '.webp',
+];
+const ALLOWED_ACCEPT_ATTR = ALLOWED_EXTENSIONS.join(',');
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function isAllowedExtension(filename: string): boolean {
+  const lower = filename.toLowerCase();
+  return ALLOWED_EXTENSIONS.some((ext) => lower.endsWith(ext));
+}
+
+function isSafeDataUrl(url: string): boolean {
+  return (
+    typeof url === 'string' &&
+    url.startsWith('data:') &&
+    !url.startsWith('data:text/html') &&
+    !url.startsWith('data:image/svg')
+  );
+}
+
+function isSafeHttpUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+function sanitizeDownloadName(name: string): string {
+  return name.replace(/[\\/:*?"<>|]+/g, '_').trim() || 'lampiran';
+}
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result);
+      } else {
+        reject(new Error('Format file tidak dapat dibaca.'));
+      }
+    };
+    reader.onerror = () => reject(new Error('Gagal membaca file.'));
+    reader.readAsDataURL(file);
+  });
+}
 
 interface AssignmentsViewProps {
   state: LMSState;
@@ -35,8 +108,12 @@ export const AssignmentsView: React.FC<AssignmentsViewProps> = ({
   const [feedbackDraft, setFeedbackDraft] = useState('');
   const [studentAnswer, setStudentAnswer] = useState('');
   const [studentLink, setStudentLink] = useState('');
+  const [studentFiles, setStudentFiles] = useState<SubmissionAttachment[]>([]);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [showAddAssignment, setShowAddAssignment] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [newAsgForm, setNewAsgForm] = useState({
     subjectId: state.subjects[0]?.id ?? '',
@@ -85,12 +162,71 @@ export const AssignmentsView: React.FC<AssignmentsViewProps> = ({
     if (role === 'student') {
       setStudentAnswer(studentSubmission?.answerText ?? '');
       setStudentLink(studentSubmission?.attachmentLink ?? '');
+      setStudentFiles(studentSubmission?.attachmentFiles ?? []);
+      setUploadError(null);
     }
   }, [role, activeAssignment?.id, studentSubmission?.id]);
 
   const flashNotice = (msg: string) => {
     setNotice(msg);
     window.setTimeout(() => setNotice(null), 3000);
+  };
+
+  const handleSelectedFiles = async (fileList: FileList | File[]) => {
+    setUploadError(null);
+    const incoming = Array.from(fileList);
+    if (incoming.length === 0) return;
+
+    const current = [...studentFiles];
+    let totalBytes = current.reduce((sum, f) => sum + f.sizeBytes, 0);
+
+    for (const file of incoming) {
+      if (current.length >= MAX_FILES_PER_SUBMISSION) {
+        setUploadError(`Maksimal ${MAX_FILES_PER_SUBMISSION} file per tugas.`);
+        break;
+      }
+      if (!isAllowedExtension(file.name)) {
+        setUploadError(
+          `Format "${file.name}" tidak didukung. Gunakan PDF, Word, Excel, PPT, TXT, atau gambar (JPG/PNG/WEBP).`
+        );
+        continue;
+      }
+      if (file.size > MAX_FILE_SIZE_BYTES) {
+        setUploadError(
+          `File "${file.name}" melebihi batas 1 MB. Gunakan tautan Google Drive untuk file berukuran besar.`
+        );
+        continue;
+      }
+      if (totalBytes + file.size > MAX_TOTAL_SIZE_BYTES) {
+        setUploadError('Total ukuran lampiran maksimal 2 MB per tugas.');
+        break;
+      }
+      try {
+        const dataUrl = await readFileAsDataUrl(file);
+        if (!isSafeDataUrl(dataUrl)) {
+          setUploadError(`File "${file.name}" tidak diizinkan untuk diunggah.`);
+          continue;
+        }
+        current.push({
+          id: generateId('file'),
+          name: sanitizeDownloadName(file.name),
+          mimeType: file.type || 'application/octet-stream',
+          sizeBytes: file.size,
+          dataUrl,
+          uploadedAt: new Date().toISOString().slice(0, 10),
+        });
+        totalBytes += file.size;
+      } catch {
+        setUploadError(`Gagal membaca file "${file.name}".`);
+      }
+    }
+
+    setStudentFiles(current);
+  };
+
+  const handleRemoveFile = (fileId: string) => {
+    setStudentFiles((prev) => prev.filter((f) => f.id !== fileId));
+    setUploadError(null);
   };
 
   const openGrading = (subm: Submission) => {
@@ -122,7 +258,13 @@ export const AssignmentsView: React.FC<AssignmentsViewProps> = ({
 
   const handleStudentSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeAssignment || !studentAnswer.trim()) return;
+    if (!activeAssignment) return;
+    if (!studentAnswer.trim() && studentFiles.length === 0) {
+      setUploadError('Tuliskan ringkasan jawaban atau unggah minimal satu file tugas.');
+      return;
+    }
+    const answerText = studentAnswer.trim() || `Mengumpulkan ${studentFiles.length} file lampiran.`;
+    const todayIso = new Date().toISOString().slice(0, 10);
     onUpdateState((prev) => {
       const existing = prev.submissions.find(
         (s) => s.assignmentId === activeAssignment.id && s.studentId === activeStudentId
@@ -134,9 +276,10 @@ export const AssignmentsView: React.FC<AssignmentsViewProps> = ({
             s.id === existing.id
               ? {
                   ...s,
-                  answerText: studentAnswer.trim(),
+                  answerText,
                   attachmentLink: studentLink.trim() || undefined,
-                  submittedAt: '2026-12-22',
+                  attachmentFiles: studentFiles.length > 0 ? studentFiles : undefined,
+                  submittedAt: todayIso,
                   status: existing.status === 'Dinilai' ? 'Dinilai' : 'Menunggu',
                 }
               : s
@@ -147,14 +290,16 @@ export const AssignmentsView: React.FC<AssignmentsViewProps> = ({
         id: generateId('subm'),
         assignmentId: activeAssignment.id,
         studentId: activeStudentId,
-        submittedAt: '2026-12-22',
-        answerText: studentAnswer.trim(),
+        submittedAt: todayIso,
+        answerText,
         attachmentLink: studentLink.trim() || undefined,
+        attachmentFiles: studentFiles.length > 0 ? studentFiles : undefined,
         status: 'Menunggu',
         rubricScores: {},
       };
       return { ...prev, submissions: [...prev.submissions, created] };
     });
+    setUploadError(null);
     flashNotice('Tugas Anda berhasil dikirimkan.');
   };
 
@@ -427,9 +572,15 @@ export const AssignmentsView: React.FC<AssignmentsViewProps> = ({
                               >
                                 <td className="px-5 py-3">
                                   <p className="font-medium text-slate-900">{stu?.name ?? '-'}</p>
-                                  <p className="font-mono text-xs text-slate-500 tabular-nums">
-                                    {stu?.identifier ?? '-'}
-                                  </p>
+                                  <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-slate-500 tabular-nums">
+                                    <span>{stu?.identifier ?? '-'}</span>
+                                    {subm.attachmentFiles && subm.attachmentFiles.length > 0 && (
+                                      <span className="inline-flex items-center gap-1 font-sans text-[11px] font-medium text-[#0F766E]">
+                                        <Paperclip className="h-3 w-3" />
+                                        {subm.attachmentFiles.length} file
+                                      </span>
+                                    )}
+                                  </div>
                                 </td>
                                 <td className="px-4 py-3 font-mono text-xs text-slate-600 tabular-nums">
                                   {formatDateID(subm.submittedAt)}
@@ -491,10 +642,60 @@ export const AssignmentsView: React.FC<AssignmentsViewProps> = ({
 
                       <div className="mt-3 rounded-md border border-slate-200 bg-white p-3 text-xs leading-relaxed text-slate-700">
                         <p className="font-medium text-slate-900">Jawaban Siswa:</p>
-                        <p className="mt-1">{activeRubricSubm.answerText}</p>
+                        <p className="mt-1 whitespace-pre-wrap">{activeRubricSubm.answerText}</p>
+                        {activeRubricSubm.attachmentFiles &&
+                          activeRubricSubm.attachmentFiles.length > 0 && (
+                            <div className="mt-3 space-y-1.5 border-t border-slate-100 pt-2.5">
+                              <p className="font-medium text-slate-900">File Unggahan Siswa:</p>
+                              {activeRubricSubm.attachmentFiles.map((file) => (
+                                <div
+                                  key={file.id}
+                                  className="flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2"
+                                >
+                                  <div className="flex min-w-0 items-center gap-2">
+                                    <FileText className="h-4 w-4 shrink-0 text-[#0F766E]" />
+                                    <span className="truncate font-medium text-slate-800">
+                                      {file.name}
+                                    </span>
+                                    <span className="shrink-0 font-mono text-[11px] text-slate-500 tabular-nums">
+                                      {formatFileSize(file.sizeBytes)}
+                                    </span>
+                                  </div>
+                                  {isSafeDataUrl(file.dataUrl) ? (
+                                    <a
+                                      href={file.dataUrl}
+                                      download={sanitizeDownloadName(file.name)}
+                                      className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-[#0F766E] hover:bg-[#F0FDFA]"
+                                    >
+                                      <Download className="h-3 w-3" />
+                                      Unduh
+                                    </a>
+                                  ) : (
+                                    <span className="shrink-0 text-[11px] text-slate-400">
+                                      Hanya tersimpan lokal
+                                    </span>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          )}
                         {activeRubricSubm.attachmentLink && (
-                          <p className="mt-2 font-mono text-[11px] text-[#0F766E] break-all">
-                            Lampiran: {activeRubricSubm.attachmentLink}
+                          <p className="mt-2 text-[11px] break-all">
+                            <span className="font-medium text-slate-700">Tautan: </span>
+                            {isSafeHttpUrl(activeRubricSubm.attachmentLink) ? (
+                              <a
+                                href={activeRubricSubm.attachmentLink}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="font-mono text-[#0F766E] hover:underline"
+                              >
+                                {activeRubricSubm.attachmentLink}
+                              </a>
+                            ) : (
+                              <span className="font-mono text-slate-600">
+                                {activeRubricSubm.attachmentLink}
+                              </span>
+                            )}
                           </p>
                         )}
                       </div>
@@ -607,13 +808,12 @@ export const AssignmentsView: React.FC<AssignmentsViewProps> = ({
                     </div>
                   )}
 
-                  <form onSubmit={handleStudentSubmit} className="mt-4 space-y-3">
+                  <form onSubmit={handleStudentSubmit} className="mt-4 space-y-4">
                     <div>
                       <label className="block text-xs font-medium text-slate-600">
                         Ringkasan Jawaban
                       </label>
                       <textarea
-                        required
                         rows={3}
                         value={studentAnswer}
                         onChange={(e) => setStudentAnswer(e.target.value)}
@@ -621,9 +821,119 @@ export const AssignmentsView: React.FC<AssignmentsViewProps> = ({
                         className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
                       />
                     </div>
+
+                    {/* File Upload Zone */}
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="block text-xs font-medium text-slate-600">
+                          Unggah File Tugas (opsional)
+                        </label>
+                        <span className="font-mono text-[11px] text-slate-400 tabular-nums">
+                          {studentFiles.length}/{MAX_FILES_PER_SUBMISSION} file
+                        </span>
+                      </div>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        multiple
+                        accept={ALLOWED_ACCEPT_ATTR}
+                        onChange={(e) => {
+                          if (e.target.files) {
+                            void handleSelectedFiles(e.target.files);
+                          }
+                          e.target.value = '';
+                        }}
+                        className="hidden"
+                      />
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => fileInputRef.current?.click()}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            fileInputRef.current?.click();
+                          }
+                        }}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          setIsDragging(true);
+                        }}
+                        onDragLeave={() => setIsDragging(false)}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          setIsDragging(false);
+                          if (e.dataTransfer.files) {
+                            void handleSelectedFiles(e.dataTransfer.files);
+                          }
+                        }}
+                        className={`mt-1 flex cursor-pointer flex-col items-center justify-center rounded-md border border-dashed px-4 py-5 text-center transition-colors ${
+                          isDragging
+                            ? 'border-[#0F766E] bg-[#F0FDFA]'
+                            : 'border-slate-300 bg-slate-50/70 hover:border-[#0F766E]/60 hover:bg-[#F0FDFA]/40'
+                        }`}
+                      >
+                        <Upload className="h-5 w-5 text-[#0F766E]" />
+                        <p className="mt-2 text-xs font-medium text-slate-800">
+                          Klik untuk memilih file atau tarik & lepas ke sini
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-slate-500">
+                          PDF, Word, Excel, PPT, TXT, JPG, PNG, WEBP · Maks. 1 MB per file (total 2 MB)
+                        </p>
+                      </div>
+
+                      {uploadError && (
+                        <p className="mt-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                          {uploadError}
+                        </p>
+                      )}
+
+                      {studentFiles.length > 0 && (
+                        <ul className="mt-2.5 space-y-1.5">
+                          {studentFiles.map((file) => (
+                            <li
+                              key={file.id}
+                              className="flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs"
+                            >
+                              <div className="flex min-w-0 items-center gap-2">
+                                <FileText className="h-4 w-4 shrink-0 text-[#0F766E]" />
+                                <span className="truncate font-medium text-slate-800">
+                                  {file.name}
+                                </span>
+                                <span className="shrink-0 font-mono text-[11px] text-slate-500 tabular-nums">
+                                  {formatFileSize(file.sizeBytes)}
+                                </span>
+                              </div>
+                              <div className="flex shrink-0 items-center gap-1.5">
+                                {isSafeDataUrl(file.dataUrl) && (
+                                  <a
+                                    href={file.dataUrl}
+                                    download={sanitizeDownloadName(file.name)}
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-[#0F766E] hover:bg-[#F0FDFA]"
+                                  >
+                                    <Download className="h-3 w-3" />
+                                    Unduh
+                                  </a>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveFile(file.id)}
+                                  aria-label={`Hapus ${file.name}`}
+                                  className="rounded-md p-1 text-slate-400 hover:bg-red-50 hover:text-red-700 transition-colors"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+
                     <div>
                       <label className="block text-xs font-medium text-slate-600">
-                        Tautan Dokumen / Lampiran (opsional)
+                        Tautan Dokumen / Lampiran Eksternal (opsional)
                       </label>
                       <input
                         type="url"
@@ -632,6 +942,9 @@ export const AssignmentsView: React.FC<AssignmentsViewProps> = ({
                         placeholder="https://drive.google.com/..."
                         className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
                       />
+                      <p className="mt-1 text-[11px] text-slate-500">
+                        Untuk file berukuran besar di atas 1 MB, unggah ke Google Drive lalu tempel tautannya di sini.
+                      </p>
                     </div>
                     <div className="flex justify-end">
                       <button

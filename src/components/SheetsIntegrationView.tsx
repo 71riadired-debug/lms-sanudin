@@ -41,6 +41,7 @@ export const SheetsIntegrationView: React.FC<SheetsIntegrationViewProps> = ({
   role,
   onReplaceState,
 }) => {
+  const [reachable, setReachable] = useState<boolean | null>(null);
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [hasSecret, setHasSecret] = useState(false);
   const [configError, setConfigError] = useState<string | null>(null);
@@ -56,6 +57,7 @@ export const SheetsIntegrationView: React.FC<SheetsIntegrationViewProps> = ({
 
   const refreshStatus = async () => {
     const res = await getSheetsStatus();
+    setReachable(res.ok);
     setConfigured(res.configured);
     setHasSecret(res.hasSecret);
     setConfigError(res.error ?? null);
@@ -241,6 +243,8 @@ export const SheetsIntegrationView: React.FC<SheetsIntegrationViewProps> = ({
             <h2 className="mt-1 text-lg font-semibold text-slate-900">
               {configured === null
                 ? 'Memeriksa konfigurasi server...'
+                : reachable === false
+                ? 'Endpoint Server Tidak Terjangkau'
                 : configured
                 ? spreadsheetName
                   ? `Terhubung: ${spreadsheetName}`

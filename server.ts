@@ -3,7 +3,7 @@ import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { handleSheetsGet, handleSheetsPost } from './src/server/sheetsHandler.ts';
+import sheetsHandler from './api/sheets.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -14,15 +14,17 @@ async function startServer() {
 
   app.use(express.json({ limit: '4mb' }));
 
-  app.get('/api/sheets', async (req, res) => {
-    const action = typeof req.query.action === 'string' ? req.query.action : 'status';
-    const result = await handleSheetsGet(action);
-    res.status(result.status).json(result.body);
-  });
-
-  app.post('/api/sheets', async (req, res) => {
-    const result = await handleSheetsPost(req.body);
-    res.status(result.status).json(result.body);
+  app.all('/api/sheets', async (req, res) => {
+    try {
+      await sheetsHandler(req, res);
+    } catch (err) {
+      if (!res.headersSent) {
+        res.status(500).json({
+          ok: false,
+          error: err instanceof Error ? err.message : 'Kesalahan internal server.',
+        });
+      }
+    }
   });
 
   const distPath = path.resolve(__dirname, 'dist');

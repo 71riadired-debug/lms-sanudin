@@ -85,6 +85,15 @@ export interface RubricCriterion {
   weightPercent: number; // Sums to 100
 }
 
+export interface SubmissionAttachment {
+  id: string;
+  name: string;
+  mimeType: string;
+  sizeBytes: number;
+  dataUrl: string;
+  uploadedAt: string;
+}
+
 export interface Submission {
   id: string;
   assignmentId: string;
@@ -92,6 +101,7 @@ export interface Submission {
   submittedAt: string;
   answerText: string;
   attachmentLink?: string;
+  attachmentFiles?: SubmissionAttachment[];
   status: 'Dinilai' | 'Menunggu' | 'Terlambat' | 'Revisi';
   rubricScores: Record<string, number>; // criterionId -> 1..4
   finalScore?: number; // 0..100
