@@ -1,13 +1,21 @@
-import React, { useState } from 'react';
-import { Eye, EyeOff, LogIn, UserPlus } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { Eye, EyeOff, GraduationCap, ImagePlus, LogIn, Pencil, Trash2, Upload, UserPlus, X } from 'lucide-react';
 import type { ClassRoom, InstitutionInfo, Role, UserProfile } from '../types/lms';
 import { COVER_IMAGES } from '../data/seed';
 import { DEFAULT_DEMO_PASSWORD } from '../utils/auth';
+import {
+  ALLOWED_IMAGE_ACCEPT,
+  ALLOWED_IMAGE_MIME,
+  MAX_IMAGE_SIZE_BYTES,
+  isSafeImageSrc,
+  readImageAsDataUrl,
+} from '../utils/image';
 
 interface AuthViewProps {
   institution: InstitutionInfo;
   users: UserProfile[];
   classes: ClassRoom[];
+  onUpdateLogo: (logo: string | undefined) => void;
   onLogin: (identifier: string, password: string) => Promise<{ ok: boolean; error?: string }>;
   onQuickLogin: (userId: string) => void;
   onRegister: (payload: {
@@ -32,6 +40,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
   institution,
   users,
   classes,
+  onUpdateLogo,
   onLogin,
   onQuickLogin,
   onRegister,
@@ -42,6 +51,55 @@ export const AuthView: React.FC<AuthViewProps> = ({
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const [showLogoModal, setShowLogoModal] = useState(false);
+  const [logoDraft, setLogoDraft] = useState('');
+  const [logoError, setLogoError] = useState<string | null>(null);
+  const logoInputRef = useRef<HTMLInputElement>(null);
+
+  const hasValidLogo = isSafeImageSrc(institution.logo);
+
+  const openLogoModal = () => {
+    setLogoDraft(institution.logo ?? '');
+    setLogoError(null);
+    setShowLogoModal(true);
+  };
+
+  const handleLogoFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setLogoError(null);
+    if (!ALLOWED_IMAGE_MIME.has(file.type)) {
+      setLogoError('Format tidak didukung. Gunakan JPG, PNG, WEBP, atau GIF.');
+      return;
+    }
+    if (file.size > MAX_IMAGE_SIZE_BYTES) {
+      setLogoError('Ukuran logo maksimal 1 MB. Gunakan URL gambar untuk ukuran lebih besar.');
+      return;
+    }
+    try {
+      const dataUrl = await readImageAsDataUrl(file);
+      if (!isSafeImageSrc(dataUrl)) {
+        setLogoError('File gambar logo tidak valid.');
+        return;
+      }
+      setLogoDraft(dataUrl);
+    } catch {
+      setLogoError('Gagal membaca file gambar logo.');
+    }
+  };
+
+  const handleSaveLogo = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = logoDraft.trim();
+    if (trimmed && !isSafeImageSrc(trimmed)) {
+      setLogoError('URL logo harus diawali https:// atau http://.');
+      return;
+    }
+    onUpdateLogo(trimmed || undefined);
+    setShowLogoModal(false);
+  };
 
   const [regForm, setRegForm] = useState({
     name: '',
@@ -134,14 +192,63 @@ export const AuthView: React.FC<AuthViewProps> = ({
       </div>
 
       {/* Right Auth Form */}
-      <div className="flex flex-col items-center justify-center px-4 py-10 sm:px-8 lg:col-span-7">
+      <div className="flex flex-col items-center justify-center px-4 py-8 sm:px-8 sm:py-10 lg:col-span-7">
         <div className="w-full max-w-md">
-          {/* Mobile Brand Header */}
-          <div className="mb-6 lg:hidden">
-            <p className="text-xl font-bold tracking-tight text-slate-900">RuangAjar</p>
-            <p className="text-xs text-slate-500">
-              {institution.name} · {institution.academicYear}
+          {/* School Logo Header Above Login (Desktop & Mobile) */}
+          <div className="mb-5 flex flex-col items-center text-center">
+            <div className="relative group">
+              {hasValidLogo ? (
+                <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm sm:h-24 sm:w-24">
+                  <img
+                    src={institution.logo}
+                    alt={`Logo ${institution.name}`}
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-contain"
+                  />
+                </div>
+              ) : (
+                <div className="flex h-16 w-16 items-center justify-center rounded-xl border border-slate-200 bg-[#F0FDFA] text-[#0F766E] shadow-sm sm:h-20 sm:w-20">
+                  <GraduationCap className="h-8 w-8 sm:h-9 sm:w-9" />
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={openLogoModal}
+                aria-label={hasValidLogo ? 'Edit logo sekolah' : 'Tambah logo sekolah'}
+                title={hasValidLogo ? 'Edit logo sekolah' : 'Tambah logo sekolah'}
+                className="absolute -bottom-1.5 -right-1.5 flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white text-[#0F766E] shadow-sm hover:bg-[#F0FDFA] transition-colors"
+              >
+                {hasValidLogo ? (
+                  <Pencil className="h-3.5 w-3.5" />
+                ) : (
+                  <ImagePlus className="h-3.5 w-3.5" />
+                )}
+              </button>
+            </div>
+
+            <p className="mt-3 text-base font-bold tracking-tight text-slate-900 sm:text-lg">
+              {institution.name}
             </p>
+            <p className="text-xs text-slate-500">
+              RuangAjar LMS · {institution.academicYear}
+            </p>
+            <button
+              type="button"
+              onClick={openLogoModal}
+              className="mt-2 inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-[#0F766E] hover:bg-[#F0FDFA] transition-colors"
+            >
+              {hasValidLogo ? (
+                <>
+                  <Pencil className="h-3 w-3" />
+                  Edit Logo Sekolah
+                </>
+              ) : (
+                <>
+                  <ImagePlus className="h-3 w-3" />
+                  Tambah Logo Sekolah
+                </>
+              )}
+            </button>
           </div>
 
           <div className="rounded-lg border border-slate-200 bg-white p-5 sm:p-8">
@@ -431,6 +538,145 @@ export const AuthView: React.FC<AuthViewProps> = ({
           )}
         </div>
       </div>
+
+      {/* Add / Edit School Logo Modal */}
+      {showLogoModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="logo-modal-title"
+        >
+          <form
+            onSubmit={handleSaveLogo}
+            className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 id="logo-modal-title" className="text-base font-semibold text-slate-900">
+                  {hasValidLogo ? 'Edit Logo Sekolah' : 'Tambah Logo Sekolah'}
+                </h3>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Tampil di atas halaman masuk, bilah navigasi, dan cetak rapor.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowLogoModal(false)}
+                aria-label="Tutup"
+                className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-medium text-slate-600">Pratinjau Logo</label>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    ref={logoInputRef}
+                    type="file"
+                    accept={ALLOWED_IMAGE_ACCEPT}
+                    onChange={handleLogoFileChange}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => logoInputRef.current?.click()}
+                    className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-[#0F766E] hover:bg-[#F0FDFA] transition-colors"
+                  >
+                    <Upload className="h-3 w-3" />
+                    {logoDraft ? 'Ganti File' : 'Unggah File'}
+                  </button>
+                  {logoDraft && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLogoDraft('');
+                        setLogoError(null);
+                      }}
+                      className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-red-700 hover:bg-red-50 transition-colors"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                      Hapus
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {isSafeImageSrc(logoDraft) ? (
+                <div className="flex h-32 w-full items-center justify-center rounded-md border border-slate-200 bg-slate-50 p-3">
+                  <img
+                    src={logoDraft}
+                    alt="Pratinjau logo sekolah"
+                    referrerPolicy="no-referrer"
+                    className="h-full max-w-full object-contain"
+                  />
+                </div>
+              ) : (
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => logoInputRef.current?.click()}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      logoInputRef.current?.click();
+                    }
+                  }}
+                  className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-md border border-dashed border-slate-300 bg-slate-50/70 px-3 py-6 text-center text-xs text-slate-500 hover:border-[#0F766E]/60 hover:bg-[#F0FDFA]/40 transition-colors"
+                >
+                  <ImagePlus className="h-5 w-5 text-[#0F766E]" />
+                  <span>Klik untuk unggah logo (PNG/JPG/WEBP, maks. 1 MB)</span>
+                </div>
+              )}
+
+              {!logoDraft.startsWith('data:') && (
+                <div>
+                  <label className="block text-xs font-medium text-slate-600">
+                    Atau URL Gambar Logo
+                  </label>
+                  <input
+                    type="text"
+                    value={logoDraft}
+                    onChange={(e) => {
+                      setLogoDraft(e.target.value);
+                      setLogoError(null);
+                    }}
+                    placeholder="https://contoh.sch.id/logo.png"
+                    className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-xs"
+                  />
+                </div>
+              )}
+
+              {logoError && (
+                <p className="text-[11px] text-red-700">{logoError}</p>
+              )}
+
+              <p className="text-[11px] leading-relaxed text-slate-500">
+                File unggahan disimpan di perangkat ini. Gunakan URL <span className="font-mono">https://</span> jika ingin logo ikut tersinkron ke Google Sheets.
+              </p>
+            </div>
+
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowLogoModal(false)}
+                className="rounded-md border border-slate-200 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                className="rounded-md bg-[#0F766E] px-4 py-2 text-xs font-medium text-white hover:bg-[#115E59]"
+              >
+                Simpan Logo
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 };

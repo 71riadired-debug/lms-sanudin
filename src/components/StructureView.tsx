@@ -4,6 +4,8 @@ import {
   ChevronRight,
   Download,
   FileText,
+  GraduationCap,
+  ImagePlus,
   Plus,
   RotateCcw,
   Trash2,
@@ -19,6 +21,13 @@ import type {
   Subject,
 } from '../types/lms';
 import { downloadJSON, generateId, getGradeLevels } from '../utils/storage';
+import {
+  ALLOWED_IMAGE_ACCEPT,
+  ALLOWED_IMAGE_MIME,
+  MAX_IMAGE_SIZE_BYTES,
+  isSafeImageSrc,
+  readImageAsDataUrl,
+} from '../utils/image';
 import { ConfirmModal } from './ConfirmModal';
 
 interface StructureViewProps {
@@ -232,6 +241,100 @@ export const StructureView: React.FC<StructureViewProps> = ({
             <p className="mt-1 text-sm text-slate-600">
               Konfigurasi utama yang menaungi seluruh kelas, kurikulum, pengguna, dan standar KKM.
             </p>
+          </div>
+          <div className="border-t border-slate-200 pt-5">
+            <label className="block text-xs font-medium text-slate-600">Logo Sekolah</label>
+            <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50 p-1">
+                {isSafeImageSrc(state.institution.logo) ? (
+                  <img
+                    src={state.institution.logo}
+                    alt={`Logo ${state.institution.name}`}
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-contain"
+                  />
+                ) : (
+                  <GraduationCap className="h-7 w-7 text-slate-400" />
+                )}
+              </div>
+              {role === 'admin' ? (
+                <div className="flex-1 space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-[#0F766E] hover:bg-[#F0FDFA] transition-colors">
+                      <ImagePlus className="h-3.5 w-3.5" />
+                      {state.institution.logo ? 'Ganti Logo' : 'Unggah Logo'}
+                      <input
+                        type="file"
+                        accept={ALLOWED_IMAGE_ACCEPT}
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = '';
+                          if (!file) return;
+                          if (!ALLOWED_IMAGE_MIME.has(file.type)) {
+                            setFeedbackMsg('Format logo tidak didukung. Gunakan JPG, PNG, WEBP, atau GIF.');
+                            return;
+                          }
+                          if (file.size > MAX_IMAGE_SIZE_BYTES) {
+                            setFeedbackMsg('Ukuran logo maksimal 1 MB.');
+                            return;
+                          }
+                          try {
+                            const dataUrl = await readImageAsDataUrl(file);
+                            if (isSafeImageSrc(dataUrl)) {
+                              onUpdateState((prev) => ({
+                                ...prev,
+                                institution: { ...prev.institution, logo: dataUrl },
+                              }));
+                              setFeedbackMsg('Logo sekolah berhasil diperbarui.');
+                            }
+                          } catch {
+                            setFeedbackMsg('Gagal membaca file gambar logo.');
+                          }
+                        }}
+                      />
+                    </label>
+                    {state.institution.logo && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onUpdateState((prev) => ({
+                            ...prev,
+                            institution: { ...prev.institution, logo: undefined },
+                          }));
+                          setFeedbackMsg('Logo sekolah dihapus.');
+                        }}
+                        className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 transition-colors"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Hapus
+                      </button>
+                    )}
+                  </div>
+                  {(!state.institution.logo || !state.institution.logo.startsWith('data:')) && (
+                    <input
+                      type="text"
+                      value={state.institution.logo ?? ''}
+                      onChange={(e) =>
+                        onUpdateState((prev) => ({
+                          ...prev,
+                          institution: {
+                            ...prev.institution,
+                            logo: e.target.value.trim() ? e.target.value : undefined,
+                          },
+                        }))
+                      }
+                      placeholder="Atau tempel URL logo: https://..."
+                      className="w-full rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-900"
+                    />
+                  )}
+                </div>
+              ) : (
+                <p className="text-xs text-slate-500">
+                  Logo resmi sekolah dikelola oleh Admin Kurikulum.
+                </p>
+              )}
+            </div>
           </div>
           <div className="grid grid-cols-1 gap-4 border-t border-slate-200 pt-5 sm:grid-cols-2">
             <div>

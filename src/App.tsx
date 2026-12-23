@@ -21,6 +21,7 @@ import {
 import { INITIAL_LMS_STATE } from './data/seed';
 import type { AuthAccount, LMSState, NavSection, Role, UserProfile, UserSession } from './types/lms';
 import { clearLMSState, generateId, loadLMSState, saveLMSState } from './utils/storage';
+import { isSafeImageSrc } from './utils/image';
 import {
   DEFAULT_DEMO_PASSWORD,
   clearAuthAccounts,
@@ -280,10 +281,19 @@ export default function App() {
     section: NavSection,
     context?: { subjectId?: string; assignmentId?: string }
   ) => {
+    if (section === 'sheets' && currentUser?.role !== 'admin') return;
+    if (section === 'users' && currentUser?.role === 'student') return;
     setNavContext(context ?? {});
     setActiveSection(section);
     setMobileMenuOpen(false);
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  };
+
+  const handleUpdateSchoolLogo = (logo: string | undefined) => {
+    setLmsState((prev) => ({
+      ...prev,
+      institution: { ...prev.institution, logo },
+    }));
   };
 
   if (!authReady) {
@@ -300,6 +310,7 @@ export default function App() {
         institution={lmsState.institution}
         users={lmsState.users}
         classes={lmsState.classes}
+        onUpdateLogo={handleUpdateSchoolLogo}
         onLogin={handleLogin}
         onQuickLogin={handleQuickLogin}
         onRegister={handleRegister}
@@ -322,9 +333,17 @@ export default function App() {
         <button
           type="button"
           onClick={() => handleNavigate('overview')}
-          className="text-left text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0"
+          className="flex min-w-0 items-center gap-2.5 text-left text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap"
         >
-          RuangAjar
+          {isSafeImageSrc(lmsState.institution.logo) && (
+            <img
+              src={lmsState.institution.logo}
+              alt={`Logo ${lmsState.institution.name}`}
+              referrerPolicy="no-referrer"
+              className="h-7 w-7 shrink-0 rounded border border-slate-200 bg-white object-contain p-0.5"
+            />
+          )}
+          <span className="truncate">RuangAjar</span>
         </button>
         <button
           type="button"
@@ -338,9 +357,11 @@ export default function App() {
 
       {/* Primary navigation */}
       <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-4" aria-label="Menu utama LMS">
-        {NAV_ITEMS.filter((item) =>
-          role === 'student' ? item.id !== 'users' && item.id !== 'sheets' : true
-        ).map((item) => {
+        {NAV_ITEMS.filter((item) => {
+          if (item.id === 'sheets') return role === 'admin';
+          if (item.id === 'users') return role !== 'student';
+          return true;
+        }).map((item) => {
           const Icon = item.icon;
           const active = activeSection === item.id;
           return (
@@ -527,7 +548,7 @@ export default function App() {
               onUpdateState={handleUpdateState}
             />
           )}
-          {activeSection === 'sheets' && role !== 'student' && (
+          {activeSection === 'sheets' && role === 'admin' && (
             <SheetsIntegrationView
               state={lmsState}
               role={role}

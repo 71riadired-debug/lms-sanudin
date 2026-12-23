@@ -7,6 +7,7 @@ import {
   formatDateID,
   generateId,
 } from '../utils/storage';
+import { isSafeImageSrc } from '../utils/image';
 
 interface AttendanceViewProps {
   state: LMSState;
@@ -448,18 +449,28 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
           <article className="print-sheet rounded-lg border border-slate-200 bg-white p-4 sm:p-8">
             {/* Official Report Header */}
             <header className="border-b-2 border-slate-900 pb-4">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-                <div>
-                  <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
-                    Laporan Hasil Belajar Siswa (Rapor)
-                  </p>
-                  <h2 className="mt-1 text-xl font-bold text-slate-900">
-                    {state.institution.name}
-                  </h2>
-                  <p className="text-xs text-slate-600">
-                    NPSN: <span className="font-mono tabular-nums">{state.institution.npsn}</span> ·{' '}
-                    {state.institution.curriculum}
-                  </p>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                <div className="flex items-start gap-3">
+                  {isSafeImageSrc(state.institution.logo) && (
+                    <img
+                      src={state.institution.logo}
+                      alt={`Logo ${state.institution.name}`}
+                      referrerPolicy="no-referrer"
+                      className="h-14 w-14 shrink-0 rounded-md border border-slate-200 bg-white object-contain p-1"
+                    />
+                  )}
+                  <div>
+                    <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
+                      Laporan Hasil Belajar Siswa (Rapor)
+                    </p>
+                    <h2 className="mt-1 text-xl font-bold text-slate-900">
+                      {state.institution.name}
+                    </h2>
+                    <p className="text-xs text-slate-600">
+                      NPSN: <span className="font-mono tabular-nums">{state.institution.npsn}</span> ·{' '}
+                      {state.institution.curriculum}
+                    </p>
+                  </div>
                 </div>
                 <div className="text-xs text-slate-600 sm:text-right">
                   <p>

@@ -27,7 +27,7 @@ var GUIDE_BG = '#F8FAFC';
 var TAB_CONFIG = {
   institution: {
     name: 'Institusi',
-    headers: ['name', 'academicYear', 'semester', 'npsn', 'curriculum', 'kkmDefault', 'gradeLevels'],
+    headers: ['name', 'academicYear', 'semester', 'npsn', 'curriculum', 'kkmDefault', 'gradeLevels', 'logo'],
   },
   users: {
     name: 'Pengguna',
@@ -488,6 +488,7 @@ function pullFullState(ss) {
         npsn: String(instRaw.npsn || ''),
         curriculum: String(instRaw.curriculum || 'Kurikulum Merdeka'),
         kkmDefault: Number(instRaw.kkmDefault) || 75,
+        logo: instRaw.logo ? String(instRaw.logo) : undefined,
       }
     : null;
 
@@ -633,6 +634,7 @@ function pullFullState(ss) {
 function pushFullState(ss, data) {
   var instRecord = Object.assign({}, data.institution, {
     gradeLevels: Array.isArray(data.gradeLevels) ? data.gradeLevels.join(',') : '',
+    logo: data.institution && data.institution.logo ? String(data.institution.logo) : '',
   });
   writeTable(ensureSheet(ss, TAB_CONFIG.institution), TAB_CONFIG.institution.headers, [instRecord]);
   writeTable(ensureSheet(ss, TAB_CONFIG.users), TAB_CONFIG.users.headers, data.users || []);

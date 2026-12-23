@@ -18,6 +18,7 @@ export interface InstitutionInfo {
   npsn: string;
   curriculum: string;
   kkmDefault: number;
+  logo?: string;
 }
 
 export interface UserProfile {

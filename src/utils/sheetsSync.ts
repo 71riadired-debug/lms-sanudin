@@ -126,6 +126,13 @@ export async function pullFromSheets(): Promise<SheetsActionResponse> {
 export async function pushToSheets(state: LMSState): Promise<SheetsActionResponse> {
   const sanitizedState: LMSState = {
     ...state,
+    institution: {
+      ...state.institution,
+      logo:
+        state.institution.logo && state.institution.logo.startsWith('data:')
+          ? undefined
+          : state.institution.logo,
+    },
     modules: state.modules.map((mod) => ({
       ...mod,
       coverImage:

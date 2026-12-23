@@ -87,13 +87,17 @@ export async function downloadExcelTemplate(
   guideRows.forEach((r) => guideSheet.addRow({ tab: r[0], fungsi: r[1], catatan: r[2] }));
 
   // Tab 1: Institusi
-  const instHeaders = ['name', 'academicYear', 'semester', 'npsn', 'curriculum', 'kkmDefault', 'gradeLevels'];
+  const instHeaders = ['name', 'academicYear', 'semester', 'npsn', 'curriculum', 'kkmDefault', 'gradeLevels', 'logo'];
   const instSheet = workbook.addWorksheet('Institusi');
   autoFitColumns(instSheet, instHeaders);
   styleHeaderRow(instSheet);
   if (includeData) {
     instSheet.addRow({
       ...state.institution,
+      logo:
+        state.institution.logo && !state.institution.logo.startsWith('data:')
+          ? state.institution.logo
+          : '',
       gradeLevels: (state.gradeLevels && state.gradeLevels.length > 0
         ? state.gradeLevels
         : ['10', '11', '12']
@@ -108,6 +112,7 @@ export async function downloadExcelTemplate(
       curriculum: 'Kurikulum Merdeka',
       kkmDefault: 75,
       gradeLevels: '10,11,12',
+      logo: '',
     });
   }
 
@@ -433,6 +438,7 @@ export async function importExcelToState(file: File, fallback: LMSState): Promis
         npsn: instRows[0].npsn || fallback.institution.npsn,
         curriculum: instRows[0].curriculum || fallback.institution.curriculum,
         kkmDefault: Number(instRows[0].kkmDefault) || fallback.institution.kkmDefault,
+        logo: instRows[0].logo || fallback.institution.logo,
       }
     : fallback.institution;
 
