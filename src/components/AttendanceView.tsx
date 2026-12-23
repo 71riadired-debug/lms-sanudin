@@ -208,23 +208,23 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
   const todayDisplay = formatDateID(new Date().toISOString().slice(0, 10));
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 sm:space-y-6">
       {/* Screen Header */}
-      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between print:hidden">
+      <div className="flex flex-col gap-3.5 md:flex-row md:items-end md:justify-between print:hidden">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">
             Presensi & Laporan Hasil Nilai
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-xs text-slate-500 sm:text-sm">
             Pencatatan kehadiran harian, rekapitulasi capaian KKM, serta laporan nilai siap cetak.
           </p>
         </div>
         {tab === 'report' && (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
             <button
               type="button"
               onClick={handleExportReportCSV}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-md border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-md border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
             >
               <Download className="h-3.5 w-3.5" />
               Unduh CSV
@@ -232,7 +232,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
             <button
               type="button"
               onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-md bg-[#0F766E] px-4 py-2 text-xs font-medium text-white hover:bg-[#115E59] transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-md bg-[#0F766E] px-4 py-2 text-xs font-medium text-white hover:bg-[#115E59] transition-colors"
             >
               <Printer className="h-3.5 w-3.5" />
               {focusedReportStudent ? 'Cetak Rapor' : 'Cetak Laporan'}
@@ -243,14 +243,14 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
 
       {/* Tabs & controls */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between print:hidden">
-        <div className="flex items-center gap-1 rounded-lg bg-slate-200/70 p-1">
+        <div className="grid grid-cols-2 items-center gap-1 rounded-lg bg-slate-200/70 p-1 sm:flex">
           <button
             type="button"
             onClick={() => {
               setTab('attendance');
               setReportStudentId(null);
             }}
-            className={`whitespace-nowrap shrink-0 rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors ${
+            className={`whitespace-nowrap shrink-0 rounded-md px-3 py-1.5 text-xs font-medium transition-colors sm:px-3.5 ${
               tab === 'attendance'
                 ? 'bg-white text-slate-900 shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
@@ -261,13 +261,13 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
           <button
             type="button"
             onClick={() => setTab('report')}
-            className={`whitespace-nowrap shrink-0 rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors ${
+            className={`whitespace-nowrap shrink-0 rounded-md px-3 py-1.5 text-xs font-medium transition-colors sm:px-3.5 ${
               tab === 'report'
                 ? 'bg-white text-slate-900 shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            Laporan Nilai & Cetak
+            Laporan & Cetak
           </button>
         </div>
 
@@ -304,9 +304,12 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
       {tab === 'attendance' ? (
         <div className="space-y-4">
           {/* Summary row */}
-          <div className="grid grid-cols-2 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+          <div className="grid grid-cols-2 overflow-hidden rounded-lg border border-slate-200 bg-white sm:grid-cols-4">
             {summaryCounts.map((item) => (
-              <div key={item.status} className="px-5 py-3.5">
+              <div
+                key={item.status}
+                className="border-slate-200 px-4 py-3 sm:px-5 sm:py-3.5 [&:nth-child(odd)]:border-r [&:nth-child(-n+2)]:border-b sm:border-b-0 sm:border-r sm:last:border-r-0"
+              >
                 <p className="text-xs text-slate-500">{item.status}</p>
                 <p className="mt-1 font-mono text-xl font-semibold text-slate-900 tabular-nums">
                   {item.count}
@@ -316,7 +319,57 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
           </div>
 
           <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-            <div className="overflow-x-auto">
+            {/* Android / Mobile Card List */}
+            <div className="divide-y divide-slate-100 md:hidden">
+              {classStudents.length === 0 ? (
+                <p className="px-4 py-8 text-center text-xs text-slate-500">
+                  Belum ada siswa di kelas ini.
+                </p>
+              ) : (
+                classStudents.map((stu) => {
+                  const current = getStatus(stu.id);
+                  return (
+                    <div key={stu.id} className="space-y-2.5 p-4">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <p className="truncate text-sm font-medium text-slate-900">{stu.name}</p>
+                        <span className="shrink-0 font-mono text-[11px] text-slate-500 tabular-nums">
+                          {stu.identifier}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-4 gap-1.5">
+                        {STATUS_OPTIONS.map((opt) => {
+                          const active = current === opt;
+                          const activeClass =
+                            opt === 'Hadir'
+                              ? 'border-emerald-700 bg-emerald-700 text-white'
+                              : opt === 'Alpha'
+                              ? 'border-red-700 bg-red-700 text-white'
+                              : 'border-amber-600 bg-amber-600 text-white';
+                          return (
+                            <button
+                              key={opt}
+                              type="button"
+                              disabled={!canEdit}
+                              onClick={() => setStatus(stu.id, opt)}
+                              className={`whitespace-nowrap rounded-md border py-2 text-center text-xs font-medium transition-colors disabled:opacity-60 ${
+                                active
+                                  ? activeClass
+                                  : 'border-slate-200 bg-white text-slate-600 active:bg-slate-50'
+                              }`}
+                            >
+                              {opt}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50/70 text-xs text-slate-500">
@@ -392,7 +445,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
             </button>
           )}
 
-          <article className="print-sheet rounded-lg border border-slate-200 bg-white p-6 sm:p-8">
+          <article className="print-sheet rounded-lg border border-slate-200 bg-white p-4 sm:p-8">
             {/* Official Report Header */}
             <header className="border-b-2 border-slate-900 pb-4">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">

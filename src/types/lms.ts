@@ -64,6 +64,7 @@ export interface LessonItem {
   durationMinutes: number;
   content: string;
   resourceLabel?: string;
+  imageUrl?: string;
   completedByStudentIds: string[];
 }
 
@@ -75,6 +76,7 @@ export interface LearningModule {
   objective: string;
   status: 'Terbit' | 'Draf';
   updatedAt: string;
+  coverImage?: string;
   lessons: LessonItem[];
 }
 

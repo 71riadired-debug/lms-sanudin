@@ -203,20 +203,20 @@ export const SheetsIntegrationView: React.FC<SheetsIntegrationViewProps> = ({
   ];
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+    <div className="space-y-6 sm:space-y-8">
+      <div className="flex flex-col gap-3.5 md:flex-row md:items-end md:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">
             Database Google Sheets
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-xs text-slate-500 sm:text-sm">
             Penghubung aman antara aplikasi RuangAjar (AI Studio & Vercel), Google Apps Script, dan Google Sheets.
           </p>
         </div>
         <button
           type="button"
           onClick={refreshStatus}
-          className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-md border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+          className="inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-md border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 sm:w-auto transition-colors"
         >
           <RefreshCw className="h-3.5 w-3.5" />
           Periksa Status

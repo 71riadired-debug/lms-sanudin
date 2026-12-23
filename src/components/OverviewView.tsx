@@ -180,15 +180,15 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     .slice(0, 3);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6 sm:space-y-8">
       {/* Header strip */}
-      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+      <div className="flex flex-col gap-3.5 md:flex-row md:items-end md:justify-between">
         <div>
           <p className="text-xs font-medium text-slate-500">
             {state.institution.name} · {state.institution.curriculum} ·{' '}
             {state.institution.semester} {state.institution.academicYear}
           </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="mt-1 text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">
             {role === 'admin'
               ? 'Ringkasan Manajemen LMS'
               : role === 'teacher'
@@ -196,35 +196,38 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               : `Selamat belajar, ${activeStudent?.name.split(' ')[0] ?? 'Siswa'}`}
           </h1>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
           <button
             type="button"
             onClick={() => onNavigate('structure')}
-            className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-md border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+            className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 sm:gap-2 sm:px-4 sm:text-sm transition-colors"
           >
-            <Layers className="h-4 w-4" />
-            Lihat Struktur LMS
+            <Layers className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            Struktur LMS
           </button>
           <button
             type="button"
             onClick={() => onNavigate(role === 'student' ? 'assignments' : 'modules')}
-            className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-md bg-[#0F766E] px-4 py-2 text-sm font-medium text-white hover:bg-[#115E59] transition-colors"
+            className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-md bg-[#0F766E] px-3 py-2 text-xs font-medium text-white hover:bg-[#115E59] sm:gap-2 sm:px-4 sm:text-sm transition-colors"
           >
             {role === 'student' ? 'Kerjakan Tugas' : 'Kelola Materi'}
-            <ArrowRight className="h-4 w-4" />
+            <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
           </button>
         </div>
       </div>
 
-      {/* 4-column flat KPI row with hairline dividers */}
-      <div className="grid grid-cols-1 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
+      {/* 4-column flat KPI row with hairline dividers (2x2 on Android) */}
+      <div className="grid grid-cols-2 overflow-hidden rounded-lg border border-slate-200 bg-white lg:grid-cols-4">
         {kpis.map((kpi) => (
-          <div key={kpi.label} className="p-5">
-            <p className="text-xs font-medium text-slate-500">{kpi.label}</p>
-            <p className="mt-2 font-mono text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">
+          <div
+            key={kpi.label}
+            className="border-slate-200 p-3.5 sm:p-5 [&:nth-child(odd)]:border-r [&:nth-child(-n+2)]:border-b lg:border-b-0 lg:border-r lg:last:border-r-0"
+          >
+            <p className="text-[11px] font-medium text-slate-500 sm:text-xs">{kpi.label}</p>
+            <p className="mt-1.5 font-mono text-xl font-semibold tracking-tight text-slate-900 tabular-nums sm:mt-2 sm:text-2xl">
               {kpi.value}
             </p>
-            <p className="mt-1 text-xs text-slate-500">{kpi.note}</p>
+            <p className="mt-1 text-[11px] leading-snug text-slate-500 sm:text-xs">{kpi.note}</p>
           </div>
         ))}
       </div>
@@ -233,8 +236,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Progress per subject */}
         <section className="rounded-lg border border-slate-200 bg-white lg:col-span-7">
-          <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-            <div>
+          <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3.5 sm:px-5 sm:py-4">
+            <div className="min-w-0">
               <h2 className="text-sm font-semibold text-slate-900">
                 {role === 'student'
                   ? 'Progres Belajar Mata Pelajaran'
@@ -258,7 +261,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 key={subject.id}
                 type="button"
                 onClick={() => onNavigate('modules', { subjectId: subject.id })}
-                className="flex w-full items-center gap-4 px-5 py-4 text-left hover:bg-slate-50 transition-colors"
+                className="flex w-full items-center gap-3 px-4 py-3.5 text-left hover:bg-slate-50 active:bg-slate-100 sm:gap-4 sm:px-5 sm:py-4 transition-colors"
               >
                 <div className="h-12 w-16 shrink-0 overflow-hidden rounded border border-slate-200 bg-slate-100">
                   {subject.coverImage ? (

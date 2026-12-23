@@ -43,7 +43,7 @@ var TAB_CONFIG = {
   },
   modules: {
     name: 'Modul',
-    headers: ['id', 'subjectId', 'chapterNumber', 'title', 'objective', 'status', 'updatedAt', 'lessonsJson'],
+    headers: ['id', 'subjectId', 'chapterNumber', 'title', 'objective', 'status', 'updatedAt', 'lessonsJson', 'coverImage'],
   },
   assignments: {
     name: 'Tugas',
@@ -550,6 +550,7 @@ function pullFullState(ss) {
       objective: String(r.objective || ''),
       status: r.status === 'Draf' ? 'Draf' : 'Terbit',
       updatedAt: String(r.updatedAt || ''),
+      coverImage: r.coverImage ? String(r.coverImage) : undefined,
       lessons: safeParseJson(r.lessonsJson, []),
     };
   });
@@ -650,6 +651,7 @@ function pushFullState(ss, data) {
         status: m.status,
         updatedAt: m.updatedAt,
         lessonsJson: JSON.stringify(m.lessons || []),
+        coverImage: m.coverImage && String(m.coverImage).indexOf('data:') !== 0 ? m.coverImage : '',
       };
     })
   );

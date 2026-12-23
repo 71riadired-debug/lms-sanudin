@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Check, ChevronDown, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, ChevronDown, ChevronRight, ImagePlus, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import type {
   LMSState,
   LearningModule,
@@ -9,6 +9,176 @@ import type {
 } from '../types/lms';
 import { formatDateID, generateId } from '../utils/storage';
 import { ConfirmModal } from './ConfirmModal';
+
+const MAX_IMAGE_SIZE_BYTES = 1024 * 1024; // 1 MB
+const ALLOWED_IMAGE_MIME = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+const ALLOWED_IMAGE_ACCEPT = 'image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif';
+
+function isSafeImageSrc(raw?: string): boolean {
+  if (!raw) return false;
+  const trimmed = raw.trim();
+  if (
+    trimmed.startsWith('data:image/jpeg;base64,') ||
+    trimmed.startsWith('data:image/png;base64,') ||
+    trimmed.startsWith('data:image/webp;base64,') ||
+    trimmed.startsWith('data:image/gif;base64,')
+  ) {
+    return true;
+  }
+  if (trimmed.startsWith('/')) {
+    return !trimmed.startsWith('//');
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+function readImageAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result);
+      } else {
+        reject(new Error('Gambar tidak dapat dibaca.'));
+      }
+    };
+    reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+interface ImagePickerFieldProps {
+  label: string;
+  value: string;
+  onChange: (nextValue: string) => void;
+  helperText?: string;
+}
+
+const ImagePickerField: React.FC<ImagePickerFieldProps> = ({
+  label,
+  value,
+  onChange,
+  helperText,
+}) => {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [error, setError] = useState<string | null>(null);
+  const isInlineData = value.startsWith('data:');
+  const safePreview = isSafeImageSrc(value);
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setError(null);
+    if (!ALLOWED_IMAGE_MIME.has(file.type)) {
+      setError('Format tidak didukung. Gunakan JPG, PNG, WEBP, atau GIF.');
+      return;
+    }
+    if (file.size > MAX_IMAGE_SIZE_BYTES) {
+      setError('Ukuran gambar maksimal 1 MB. Gunakan URL gambar untuk ukuran lebih besar.');
+      return;
+    }
+    try {
+      const dataUrl = await readImageAsDataUrl(file);
+      if (!isSafeImageSrc(dataUrl)) {
+        setError('File gambar tidak valid.');
+        return;
+      }
+      onChange(dataUrl);
+    } catch {
+      setError('Gagal membaca file gambar.');
+    }
+  };
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <label className="block text-xs font-medium text-slate-600">{label}</label>
+        <div className="flex items-center gap-1.5">
+          <input
+            ref={inputRef}
+            type="file"
+            accept={ALLOWED_IMAGE_ACCEPT}
+            onChange={handleFileChange}
+            className="hidden"
+          />
+          <button
+            type="button"
+            onClick={() => inputRef.current?.click()}
+            className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-[#0F766E] hover:bg-[#F0FDFA] transition-colors"
+          >
+            <Upload className="h-3 w-3" />
+            {value ? 'Ganti Gambar' : 'Unggah Gambar'}
+          </button>
+          {value && (
+            <button
+              type="button"
+              onClick={() => {
+                onChange('');
+                setError(null);
+              }}
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-red-700 hover:bg-red-50 transition-colors"
+            >
+              <Trash2 className="h-3 w-3" />
+              Hapus
+            </button>
+          )}
+        </div>
+      </div>
+
+      {!isInlineData && (
+        <input
+          type="text"
+          value={value}
+          onChange={(e) => {
+            onChange(e.target.value);
+            setError(null);
+          }}
+          placeholder="Atau tempel URL gambar: https://..."
+          className="w-full rounded-md border border-slate-200 px-3 py-2 text-xs"
+        />
+      )}
+
+      {safePreview ? (
+        <div className="overflow-hidden rounded-md border border-slate-200 bg-slate-50">
+          <img
+            src={value}
+            alt="Pratinjau gambar modul"
+            referrerPolicy="no-referrer"
+            className="h-36 w-full object-contain bg-white"
+          />
+        </div>
+      ) : value.trim() ? (
+        <p className="text-[11px] text-red-700">
+          URL gambar harus diawali https:// atau http://.
+        </p>
+      ) : (
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => inputRef.current?.click()}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              inputRef.current?.click();
+            }
+          }}
+          className="flex cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-slate-300 bg-slate-50/70 px-3 py-4 text-xs text-slate-500 hover:border-[#0F766E]/60 hover:bg-[#F0FDFA]/40 transition-colors"
+        >
+          <ImagePlus className="h-4 w-4 text-[#0F766E]" />
+          <span>Klik untuk unggah gambar (JPG/PNG/WEBP/GIF, maks. 1 MB)</span>
+        </div>
+      )}
+
+      {error && <p className="text-[11px] text-red-700">{error}</p>}
+      {helperText && <p className="text-[11px] text-slate-400">{helperText}</p>}
+    </div>
+  );
+};
 
 interface ModulesViewProps {
   state: LMSState;
@@ -53,6 +223,7 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
     title: '',
     objective: '',
     status: 'Terbit' as 'Terbit' | 'Draf',
+    coverImage: '',
   });
 
   const [lessonForm, setLessonForm] = useState({
@@ -61,6 +232,7 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
     durationMinutes: 20,
     content: '',
     resourceLabel: '',
+    imageUrl: '',
   });
 
   useEffect(() => {
@@ -145,6 +317,7 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
       title: '',
       objective: '',
       status: 'Terbit',
+      coverImage: '',
     });
     setShowAddModule(true);
   };
@@ -157,6 +330,7 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
       title: mod.title,
       objective: mod.objective,
       status: mod.status,
+      coverImage: mod.coverImage ?? '',
     });
     setShowAddModule(true);
   };
@@ -165,6 +339,8 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
     e.preventDefault();
     if (!moduleForm.title.trim() || !moduleForm.subjectId) return;
     const chapterNumber = Math.max(1, Number(moduleForm.chapterNumber) || 1);
+    const cleanedCover = moduleForm.coverImage.trim();
+    const coverImage = isSafeImageSrc(cleanedCover) ? cleanedCover : undefined;
 
     if (editingModuleId) {
       onUpdateState((prev) => ({
@@ -180,6 +356,7 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
                   moduleForm.objective.trim() ||
                   'Tujuan pembelajaran untuk penguasaan kompetensi bab ini.',
                 status: moduleForm.status,
+                coverImage,
                 updatedAt: todayIso(),
               }
             : m
@@ -196,6 +373,7 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
           moduleForm.objective.trim() ||
           'Tujuan pembelajaran untuk penguasaan kompetensi bab ini.',
         status: moduleForm.status,
+        coverImage,
         updatedAt: todayIso(),
         lessons: [],
       };
@@ -219,6 +397,7 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
       durationMinutes: 20,
       content: '',
       resourceLabel: '',
+      imageUrl: '',
     });
     setAddLessonModuleId(moduleId);
   };
@@ -231,6 +410,7 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
       durationMinutes: les.durationMinutes,
       content: les.content,
       resourceLabel: les.resourceLabel ?? '',
+      imageUrl: les.imageUrl ?? '',
     });
     setAddLessonModuleId(moduleId);
   };
@@ -243,6 +423,8 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
       lessonForm.content.trim() ||
       'Ringkasan materi pembelajaran untuk dibaca dan didiskusikan bersama di kelas.';
     const resourceLabel = lessonForm.resourceLabel.trim() || undefined;
+    const cleanedImg = lessonForm.imageUrl.trim();
+    const imageUrl = isSafeImageSrc(cleanedImg) ? cleanedImg : undefined;
 
     if (editingLessonTarget) {
       onUpdateState((prev) => ({
@@ -261,6 +443,7 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
                         durationMinutes,
                         content,
                         resourceLabel,
+                        imageUrl,
                       }
                     : les
                 ),
@@ -277,6 +460,7 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
         durationMinutes,
         content,
         resourceLabel,
+        imageUrl,
         completedByStudentIds: [],
       };
       onUpdateState((prev) => ({
@@ -297,13 +481,13 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+    <div className="space-y-5 sm:space-y-6">
+      <div className="flex flex-col gap-3.5 md:flex-row md:items-end md:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">
             Materi & Modul Belajar
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-xs text-slate-500 sm:text-sm">
             Susunan bab, tujuan pembelajaran, dan aktivitas belajar terstruktur per mata pelajaran.
           </p>
         </div>
@@ -311,7 +495,7 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
           <button
             type="button"
             onClick={openAddModule}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-md bg-[#0F766E] px-4 py-2 text-sm font-medium text-white hover:bg-[#115E59] transition-colors"
+            className="inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-md bg-[#0F766E] px-4 py-2 text-sm font-medium text-white hover:bg-[#115E59] sm:w-auto transition-colors"
           >
             <Plus className="h-4 w-4" />
             Tambah Modul Bab
@@ -325,8 +509,8 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
         </div>
       )}
 
-      {/* Subject filter */}
-      <div className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-200/70 p-1">
+      {/* Subject filter (swipeable single row on Android) */}
+      <div className="no-scrollbar flex flex-nowrap items-center gap-1 overflow-x-auto rounded-lg bg-slate-200/70 p-1 sm:flex-wrap">
         <button
           type="button"
           onClick={() => setSubjectFilter('all')}
@@ -382,7 +566,7 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
                 key={mod.id}
                 className="overflow-hidden rounded-lg border border-slate-200 bg-white"
               >
-                <div className="flex flex-col gap-3 border-b border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-col gap-3 border-b border-slate-200 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-4">
                   <button
                     type="button"
                     onClick={() =>
@@ -459,6 +643,16 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
 
                 {isOpen && (
                   <div>
+                    {mod.coverImage && isSafeImageSrc(mod.coverImage) && (
+                      <div className="border-b border-slate-100 bg-slate-50">
+                        <img
+                          src={mod.coverImage}
+                          alt={`Sampul ${mod.title}`}
+                          referrerPolicy="no-referrer"
+                          className="h-48 w-full object-cover"
+                        />
+                      </div>
+                    )}
                     <p className="border-b border-slate-100 bg-slate-50/70 px-5 py-3 text-xs leading-relaxed text-slate-600">
                       <span className="font-medium text-slate-800">Tujuan Pembelajaran:</span>{' '}
                       {mod.objective}
@@ -547,8 +741,18 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
                                 </div>
                               </div>
                               {isExpanded && (
-                                <div className="mt-3 rounded-md border border-slate-200 bg-slate-50/70 p-4 text-sm leading-relaxed text-slate-700">
-                                  {les.content}
+                                <div className="mt-3 space-y-3 rounded-md border border-slate-200 bg-slate-50/70 p-4 text-sm leading-relaxed text-slate-700">
+                                  {les.imageUrl && isSafeImageSrc(les.imageUrl) && (
+                                    <div className="overflow-hidden rounded-md border border-slate-200 bg-white">
+                                      <img
+                                        src={les.imageUrl}
+                                        alt={`Ilustrasi ${les.title}`}
+                                        referrerPolicy="no-referrer"
+                                        className="max-h-96 w-full object-contain"
+                                      />
+                                    </div>
+                                  )}
+                                  <p className="whitespace-pre-wrap">{les.content}</p>
                                 </div>
                               )}
                             </div>
@@ -573,7 +777,7 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
         >
           <form
             onSubmit={handleSaveModule}
-            className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-6 shadow-sm"
+            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
           >
             <h3 className="text-base font-semibold text-slate-900">
               {editingModuleId ? 'Edit Modul Bab' : 'Tambah Modul Bab Baru'}
@@ -644,6 +848,12 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
                   <option value="Draf">Draf</option>
                 </select>
               </div>
+              <ImagePickerField
+                label="Gambar Sampul Modul (opsional)"
+                value={moduleForm.coverImage}
+                onChange={(next) => setModuleForm({ ...moduleForm, coverImage: next })}
+                helperText="Gambar lokal disimpan di browser. Gunakan URL https:// agar ikut tersinkron ke Google Sheets."
+              />
             </div>
             <div className="mt-6 flex justify-end gap-2">
               <button
@@ -676,7 +886,7 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
         >
           <form
             onSubmit={handleSaveLesson}
-            className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-6 shadow-sm"
+            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
           >
             <h3 className="text-base font-semibold text-slate-900">
               {editingLessonTarget ? 'Edit Aktivitas Belajar' : 'Tambah Aktivitas Belajar'}
@@ -745,6 +955,11 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
                   className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
                 />
               </div>
+              <ImagePickerField
+                label="Gambar / Ilustrasi Materi (opsional)"
+                value={lessonForm.imageUrl}
+                onChange={(next) => setLessonForm({ ...lessonForm, imageUrl: next })}
+              />
             </div>
             <div className="mt-6 flex justify-end gap-2">
               <button

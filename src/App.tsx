@@ -318,7 +318,7 @@ export default function App() {
   const sidebarContent = (
     <div className="flex h-full flex-col">
       {/* Brand */}
-      <div className="flex h-16 items-center justify-between border-b border-slate-200 px-5">
+      <div className="pt-safe flex min-h-14 items-center justify-between border-b border-slate-200 px-5 lg:min-h-16">
         <button
           type="button"
           onClick={() => handleNavigate('overview')}
@@ -364,7 +364,7 @@ export default function App() {
       </nav>
 
       {/* Active authenticated account */}
-      <div className="border-t border-slate-200 p-4">
+      <div className="pb-safe border-t border-slate-200 p-4 lg:pb-4">
         <button
           type="button"
           onClick={() => setProfileOpen(true)}
@@ -408,10 +408,10 @@ export default function App() {
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden print:hidden">
           <div
-            className="fixed inset-0 bg-slate-900/40"
+            className="fixed inset-0 bg-slate-900/40 backdrop-blur-[1px]"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <aside className="relative z-10 w-64 max-w-[85vw] border-r border-slate-200 bg-white">
+          <aside className="relative z-10 w-72 max-w-[82vw] border-r border-slate-200 bg-white shadow-xl">
             {sidebarContent}
           </aside>
         </div>
@@ -420,24 +420,24 @@ export default function App() {
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Bar Contract */}
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-8 print:hidden">
-          <div className="flex min-w-0 items-center gap-3">
+        <header className="pt-safe sticky top-0 z-30 flex min-h-14 items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-3.5 backdrop-blur sm:min-h-16 sm:gap-4 sm:px-8 print:hidden">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Buka menu navigasi"
-              className="rounded-md p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 active:bg-slate-200 lg:hidden"
             >
               <Menu className="h-5 w-5" />
             </button>
-            <div className="flex min-w-0 items-center gap-2 text-sm">
-              <span className="hidden truncate text-slate-500 sm:inline">
+            <div className="flex min-w-0 flex-col sm:flex-row sm:items-center sm:gap-2">
+              <span className="truncate text-[11px] font-medium leading-tight text-slate-500 sm:text-sm sm:font-normal sm:leading-normal">
                 {lmsState.institution.name}
               </span>
               <span className="hidden text-slate-300 sm:inline" aria-hidden="true">
                 /
               </span>
-              <span className="truncate font-semibold text-slate-900">
+              <span className="truncate text-sm font-semibold leading-tight text-slate-900 sm:leading-normal">
                 {activeNavLabel}
               </span>
             </div>
@@ -446,13 +446,13 @@ export default function App() {
           <button
             type="button"
             onClick={() => setProfileOpen(true)}
-            className="whitespace-nowrap shrink-0 rounded-md border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+            className="whitespace-nowrap shrink-0 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 active:bg-slate-100 sm:px-3.5 sm:py-2 transition-colors"
           >
             {ROLE_LABELS[role]}
           </button>
         </header>
 
-        <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-8 sm:px-8 print:max-w-none print:p-0">
+        <main className="mx-auto w-full max-w-[1200px] flex-1 px-3.5 py-5 pb-24 sm:px-8 sm:py-8 lg:pb-8 print:max-w-none print:p-0">
           {activeSection === 'overview' && (
             <OverviewView
               state={lmsState}
@@ -536,6 +536,69 @@ export default function App() {
           )}
         </main>
       </div>
+
+      {/* Android / Mobile Bottom Navigation Bar */}
+      <nav
+        aria-label="Navigasi cepat bawah"
+        className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur lg:hidden print:hidden"
+      >
+        <div className="mx-auto grid max-w-lg grid-cols-5">
+          {(
+            [
+              { id: 'overview', label: 'Beranda', icon: LayoutDashboard },
+              { id: 'classes', label: 'Kelas', icon: GraduationCap },
+              { id: 'modules', label: 'Modul', icon: BookOpen },
+              { id: 'assignments', label: 'Tugas', icon: ClipboardList },
+            ] as { id: NavSection; label: string; icon: React.FC<{ className?: string }> }[]
+          ).map((item) => {
+            const Icon = item.icon;
+            const active = activeSection === item.id && !mobileMenuOpen;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleNavigate(item.id)}
+                className={`relative flex flex-col items-center justify-center gap-0.5 pt-2 pb-1 text-[11px] font-medium transition-colors active:bg-slate-50 ${
+                  active ? 'text-[#0F766E]' : 'text-slate-500'
+                }`}
+              >
+                {active && (
+                  <span
+                    className="absolute top-0 h-0.5 w-8 rounded-b-full bg-[#0F766E]"
+                    aria-hidden="true"
+                  />
+                )}
+                <Icon className="h-[18px] w-[18px] shrink-0" />
+                <span className="truncate">{item.label}</span>
+              </button>
+            );
+          })}
+
+          {(() => {
+            const menuActive =
+              mobileMenuOpen ||
+              !['overview', 'classes', 'modules', 'assignments'].includes(activeSection);
+            return (
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                className={`relative flex flex-col items-center justify-center gap-0.5 pt-2 pb-1 text-[11px] font-medium transition-colors active:bg-slate-50 ${
+                  menuActive ? 'text-[#0F766E]' : 'text-slate-500'
+                }`}
+              >
+                {menuActive && (
+                  <span
+                    className="absolute top-0 h-0.5 w-8 rounded-b-full bg-[#0F766E]"
+                    aria-hidden="true"
+                  />
+                )}
+                <Menu className="h-[18px] w-[18px] shrink-0" />
+                <span className="truncate">Menu</span>
+              </button>
+            );
+          })()}
+        </div>
+      </nav>
 
       <ProfileModal
         open={profileOpen}

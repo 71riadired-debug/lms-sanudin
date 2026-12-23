@@ -359,13 +359,13 @@ export const AssignmentsView: React.FC<AssignmentsViewProps> = ({
     : 0;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+    <div className="space-y-5 sm:space-y-6">
+      <div className="flex flex-col gap-3.5 md:flex-row md:items-end md:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">
             Tugas & Rubrik Penilaian
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-xs text-slate-500 sm:text-sm">
             Kelola instruksi penugasan, pengumpulan siswa, serta penilaian otomatis berbasis rubrik berbobot.
           </p>
         </div>
@@ -373,7 +373,7 @@ export const AssignmentsView: React.FC<AssignmentsViewProps> = ({
           <button
             type="button"
             onClick={() => setShowAddAssignment(true)}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-md bg-[#0F766E] px-4 py-2 text-sm font-medium text-white hover:bg-[#115E59] transition-colors"
+            className="inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-md bg-[#0F766E] px-4 py-2 text-sm font-medium text-white hover:bg-[#115E59] sm:w-auto transition-colors"
           >
             <Plus className="h-4 w-4" />
             Buat Tugas Baru
@@ -387,8 +387,8 @@ export const AssignmentsView: React.FC<AssignmentsViewProps> = ({
         </div>
       )}
 
-      {/* Filter pills */}
-      <div className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-200/70 p-1">
+      {/* Filter pills (swipeable single row on Android) */}
+      <div className="no-scrollbar flex flex-nowrap items-center gap-1 overflow-x-auto rounded-lg bg-slate-200/70 p-1 sm:flex-wrap">
         <button
           type="button"
           onClick={() => setSubjectFilter('all')}
@@ -540,7 +540,7 @@ export const AssignmentsView: React.FC<AssignmentsViewProps> = ({
               {/* Teacher/Admin submissions & grading */}
               {canGrade ? (
                 <div className="rounded-lg border border-slate-200 bg-white">
-                  <div className="border-b border-slate-200 px-5 py-4">
+                  <div className="border-b border-slate-200 px-4 py-3.5 sm:px-5 sm:py-4">
                     <h3 className="text-sm font-semibold text-slate-900">
                       Pengumpulan Siswa ({activeSubmissions.length})
                     </h3>
@@ -971,7 +971,7 @@ export const AssignmentsView: React.FC<AssignmentsViewProps> = ({
         >
           <form
             onSubmit={handleCreateAssignment}
-            className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-6 shadow-sm"
+            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
           >
             <h3 className="text-base font-semibold text-slate-900">Buat Tugas Baru</h3>
             <div className="mt-4 space-y-3">

@@ -126,6 +126,15 @@ export async function pullFromSheets(): Promise<SheetsActionResponse> {
 export async function pushToSheets(state: LMSState): Promise<SheetsActionResponse> {
   const sanitizedState: LMSState = {
     ...state,
+    modules: state.modules.map((mod) => ({
+      ...mod,
+      coverImage:
+        mod.coverImage && mod.coverImage.startsWith('data:') ? undefined : mod.coverImage,
+      lessons: mod.lessons.map((les) => ({
+        ...les,
+        imageUrl: les.imageUrl && les.imageUrl.startsWith('data:') ? undefined : les.imageUrl,
+      })),
+    })),
     submissions: state.submissions.map((sub) =>
       sub.attachmentFiles && sub.attachmentFiles.length > 0
         ? {

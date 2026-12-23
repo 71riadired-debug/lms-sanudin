@@ -92,7 +92,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
       role="dialog"
       aria-modal="true"
     >
-      <div className="w-full max-w-lg rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-xs text-slate-500">{ROLE_LABELS[user.role]}</p>

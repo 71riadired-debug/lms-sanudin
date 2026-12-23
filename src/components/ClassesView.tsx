@@ -259,13 +259,13 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+    <div className="space-y-5 sm:space-y-6">
+      <div className="flex flex-col gap-3.5 md:flex-row md:items-end md:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">
             Kelas & Mata Pelajaran
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-xs text-slate-500 sm:text-sm">
             Kelola daftar mata pelajaran aktif, guru pengampu, jadwal, serta akses ke modul kurikulum.
           </p>
         </div>
@@ -273,7 +273,7 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
           <button
             type="button"
             onClick={openAddSubject}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-md bg-[#0F766E] px-4 py-2 text-sm font-medium text-white hover:bg-[#115E59] transition-colors"
+            className="inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-md bg-[#0F766E] px-4 py-2 text-sm font-medium text-white hover:bg-[#115E59] sm:w-auto transition-colors"
           >
             <Plus className="h-4 w-4" />
             Tambah Mapel
@@ -560,7 +560,7 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
         >
           <form
             onSubmit={handleSaveSubject}
-            className="w-full max-w-lg rounded-lg border border-slate-200 bg-white p-6 shadow-sm"
+            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
           >
             <h3 className="text-base font-semibold text-slate-900">
               {editingSubjectId ? 'Edit Mata Pelajaran' : 'Tambah Mata Pelajaran'}
@@ -694,7 +694,7 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
         >
           <form
             onSubmit={handleSaveClass}
-            className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-6 shadow-sm"
+            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
           >
             <h3 className="text-base font-semibold text-slate-900">Edit Data Kelas</h3>
             <div className="mt-4 space-y-3">
@@ -806,7 +806,7 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
         >
           <form
             onSubmit={handleSaveLevel}
-            className="w-full max-w-sm rounded-lg border border-slate-200 bg-white p-6 shadow-sm"
+            className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
           >
             <h3 className="text-base font-semibold text-slate-900">
               {editingLevelOld ? `Edit Tingkat ${editingLevelOld}` : 'Tambah Tingkat Baru'}

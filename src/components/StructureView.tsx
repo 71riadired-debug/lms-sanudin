@@ -615,13 +615,13 @@ export const StructureView: React.FC<StructureViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+    <div className="space-y-5 sm:space-y-6">
+      <div className="flex flex-col gap-3.5 md:flex-row md:items-end md:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">
             Struktur & Arsitektur LMS
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-xs text-slate-500 sm:text-sm">
             Jelajahi dan kelola hierarki institusi, kelas, mata pelajaran, modul, aktivitas, hingga evaluasi.
           </p>
         </div>
@@ -861,7 +861,7 @@ export const StructureView: React.FC<StructureViewProps> = ({
         </section>
 
         {/* Right: Node Inspector */}
-        <section className="rounded-lg border border-slate-200 bg-white p-6 lg:col-span-7">
+        <section className="rounded-lg border border-slate-200 bg-white p-4 sm:p-6 lg:col-span-7">
           {renderInspector()}
         </section>
       </div>
@@ -875,7 +875,7 @@ export const StructureView: React.FC<StructureViewProps> = ({
         >
           <form
             onSubmit={handleAddClass}
-            className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-6 shadow-sm"
+            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
           >
             <h3 className="text-base font-semibold text-slate-900">Tambah Kelas Baru</h3>
             <div className="mt-4 space-y-3">
@@ -971,7 +971,7 @@ export const StructureView: React.FC<StructureViewProps> = ({
         >
           <form
             onSubmit={handleAddSubject}
-            className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-6 shadow-sm"
+            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
           >
             <h3 className="text-base font-semibold text-slate-900">Tambah Mata Pelajaran</h3>
             <div className="mt-4 space-y-3">
