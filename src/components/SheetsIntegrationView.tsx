@@ -191,7 +191,7 @@ export const SheetsIntegrationView: React.FC<SheetsIntegrationViewProps> = ({
   };
 
   const sheetSchema = [
-    { tab: 'Institusi', cols: 'name, academicYear, semester, npsn, curriculum, kkmDefault', count: 1 },
+    { tab: 'Institusi', cols: 'name, academicYear, semester, npsn, curriculum, kkmDefault, gradeLevels', count: 1 },
     { tab: 'Pengguna', cols: 'id, name, identifier, email, role, classId, specialty, status, phone', count: state.users.length },
     { tab: 'Kelas', cols: 'id, name, gradeLevel, track, homeroomTeacherId, room, capacity', count: state.classes.length },
     { tab: 'MataPelajaran', cols: 'id, code, name, classId, teacherId, credits, kkm, schedule, description, coverImage', count: state.subjects.length },
@@ -317,16 +317,18 @@ export const SheetsIntegrationView: React.FC<SheetsIntegrationViewProps> = ({
         </div>
       </section>
 
-      {/* Excel Template Section */}
+      {/* Google Sheets & Excel Template Section */}
       <section className="rounded-lg border border-slate-200 bg-white p-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <p className="text-xs font-medium text-slate-500">Template Spreadsheet (.xlsx)</p>
+            <p className="text-xs font-medium text-slate-500">
+              Template Google Sheets & Excel (Panduan + 9 Tab)
+            </p>
             <h2 className="mt-1 text-base font-semibold text-slate-900">
-              Unduh & Impor Template Excel (9 Tab Siap Pakai)
+              Siapkan Template Google Sheets Secara Instan
             </h2>
             <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-500">
-              Berisi tab <span className="font-mono">Panduan</span> dan 9 tab struktur LMS lengkap dengan header beku & lebar kolom rapi. Unggah langsung ke Google Drive lalu buka dengan Google Sheets untuk memulai database.
+              Pilih dua cara cepat: <strong>(1)</strong> unduh file <span className="font-mono">.xlsx</span> lalu unggah ke Google Drive → buka di Google Sheets → <em>File → Simpan sebagai Google Sheets</em>, atau <strong>(2)</strong> tempel <span className="font-mono">Code.gs</span> ke Apps Script lalu jalankan fungsi <span className="font-mono">buatTemplateGoogleSheet</span> untuk membuat tab <span className="font-mono">Panduan</span> + 9 tab lengkap dengan header beku & dropdown validasi otomatis.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -387,8 +389,8 @@ export const SheetsIntegrationView: React.FC<SheetsIntegrationViewProps> = ({
               },
               {
                 num: '2',
-                title: 'Pasang Google Apps Script',
-                desc: 'Pilih Ekstensi → Apps Script, hapus kode bawaan, lalu tempel isi Code.gs di bawah.',
+                title: 'Pasang & Jalankan Template Otomatis',
+                desc: 'Pilih Ekstensi → Apps Script, tempel isi Code.gs di bawah, lalu jalankan fungsi buatTemplateGoogleSheet (atau gunakan menu RuangAjar LMS setelah refresh).',
               },
               {
                 num: '3',

@@ -127,3 +127,26 @@ export function downloadCSV(rows: string[][], filename: string): void {
 export function generateId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
+
+export const DEFAULT_GRADE_LEVELS: string[] = ['10', '11', '12'];
+
+export function getGradeLevels(state: Pick<LMSState, 'gradeLevels' | 'classes'>): string[] {
+  const base =
+    state.gradeLevels && state.gradeLevels.length > 0
+      ? state.gradeLevels
+      : DEFAULT_GRADE_LEVELS;
+  const result: string[] = [];
+  for (const level of base) {
+    const trimmed = level.trim();
+    if (trimmed && !result.includes(trimmed)) {
+      result.push(trimmed);
+    }
+  }
+  for (const cls of state.classes) {
+    const trimmed = cls.gradeLevel.trim();
+    if (trimmed && !result.includes(trimmed)) {
+      result.push(trimmed);
+    }
+  }
+  return result.length > 0 ? result : [...DEFAULT_GRADE_LEVELS];
+}

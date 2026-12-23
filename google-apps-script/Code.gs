@@ -1,23 +1,33 @@
 /**
- * RuangAjar LMS — Google Apps Script Backend for Google Sheets Database
+ * RuangAjar LMS — Template & Backend Google Apps Script untuk Google Sheets
  *
- * Cara Pasang:
- * 1. Buat Google Spreadsheet baru.
+ * Cara Membuat Template Google Sheets Otomatis:
+ * 1. Buat Google Spreadsheet baru (kosong) di Google Drive.
  * 2. Klik menu Ekstensi -> Apps Script.
- * 3. Hapus kode bawaan, tempel seluruh kode ini ke Code.gs, lalu simpan.
- * 4. (Direkomendasikan) Buka Pengaturan Proyek -> Properti Skrip, tambahkan:
+ * 3. Hapus kode bawaan, tempel seluruh kode ini ke Code.gs, lalu simpan (Ctrl+S).
+ * 4. Pilih fungsi "buatTemplateGoogleSheet" (kosong) atau "buatTemplateDenganContoh"
+ *    pada dropdown toolbar atas lalu klik "Jalankan" (Run), setujui izin sekali saja.
+ *    - Atau tutup tab, muat ulang Spreadsheet -> muncul menu "RuangAjar LMS" di toolbar atas!
+ *
+ * Cara Menghubungkan ke Aplikasi LMS (AI Studio & Vercel):
+ * 5. (Direkomendasikan) Pengaturan Proyek -> Properti Skrip -> tambahkan:
  *      Nama: LMS_SYNC_SECRET
- *      Nilai: (buat kata sandi acak yang sama dengan APPS_SCRIPT_SECRET di Vercel/AI Studio)
- * 5. Klik Terapkan -> Deployment Baru -> Jenis: Aplikasi Web
+ *      Nilai: (kata sandi acak yang sama dengan APPS_SCRIPT_SECRET di Vercel/AI Studio)
+ * 6. Klik Terapkan -> Deployment Baru -> Jenis: Aplikasi Web
  *      - Jalankan sebagai: Saya (pemilik Spreadsheet)
  *      - Yang memiliki akses: Siapa saja
- * 6. Salin URL Aplikasi Web (.../exec) ke variabel APPS_SCRIPT_URL di Vercel & AI Studio.
+ * 7. Salin URL Aplikasi Web (.../exec) ke APPS_SCRIPT_URL di Vercel & AI Studio.
  */
 
-const TAB_CONFIG = {
+var HEADER_BG = '#0F766E';
+var HEADER_FG = '#FFFFFF';
+var SUBTLE_BORDER = '#E2E8F0';
+var GUIDE_BG = '#F8FAFC';
+
+var TAB_CONFIG = {
   institution: {
     name: 'Institusi',
-    headers: ['name', 'academicYear', 'semester', 'npsn', 'curriculum', 'kkmDefault'],
+    headers: ['name', 'academicYear', 'semester', 'npsn', 'curriculum', 'kkmDefault', 'gradeLevels'],
   },
   users: {
     name: 'Pengguna',
@@ -53,6 +63,328 @@ const TAB_CONFIG = {
   },
 };
 
+var GUIDE_ROWS = [
+  ['Institusi', 'Profil sekolah, tahun ajaran, semester, KKM, & daftar tingkat', 'Cukup 1 baris data. Kolom gradeLevels dipisah koma, misal: 10,11,12 atau X,XI,XII.'],
+  ['Pengguna', 'Data akun Admin, Guru, dan Siswa', 'role: admin / teacher / student. status: Aktif / Cuti / Alumni.'],
+  ['Kelas', 'Daftar rombongan belajar / kelas aktif', 'gradeLevel bebas sesuai tingkat sekolah (misal 10, 11, 12, 7–9, atau XII).'],
+  ['MataPelajaran', 'Daftar mata pelajaran per kelas', 'classId & teacherId harus mengacu ke id pada tab Kelas dan Pengguna.'],
+  ['Modul', 'Bab & materi belajar per mata pelajaran', 'status: Terbit / Draf. lessonsJson berisi array JSON aktivitas belajar.'],
+  ['Tugas', 'Instruksi tugas & kriteria rubrik penilaian', 'status: Aktif / Ditutup / Draf. rubricJson berisi array JSON rubrik berbobot.'],
+  ['Pengumpulan', 'Jawaban & nilai rubrik tugas siswa', 'status: Dinilai / Menunggu / Terlambat / Revisi. File biner lokal tidak disimpan di sel.'],
+  ['Presensi', 'Catatan kehadiran harian per siswa', 'date format YYYY-MM-DD. status: Hadir / Izin / Sakit / Alpha.'],
+  ['Pengumuman', 'Informasi resmi sekolah atau kelas', 'category: Akademik / Ujian / Kegiatan / Sistem. pinned: TRUE / FALSE.'],
+];
+
+var SAMPLE_DATA = {
+  institution: {
+    name: 'SMA Negeri Contoh',
+    academicYear: '2026/2027',
+    semester: 'Ganjil',
+    npsn: '20100001',
+    curriculum: 'Kurikulum Merdeka',
+    kkmDefault: 75,
+    gradeLevels: ['10', '11', '12'],
+  },
+  users: [
+    {
+      id: 'usr-admin-1',
+      name: 'Budi Santoso, S.Pd.',
+      identifier: '198001012005011001',
+      email: 'admin@sekolah.sch.id',
+      role: 'admin',
+      classId: '',
+      specialty: 'Wakil Kurikulum',
+      status: 'Aktif',
+      phone: '0812-0000-0001',
+    },
+    {
+      id: 'usr-tchr-1',
+      name: 'Rina Wijaya, M.Pd.',
+      identifier: '198501012010012001',
+      email: 'guru@sekolah.sch.id',
+      role: 'teacher',
+      classId: 'cls-10a',
+      specialty: 'Matematika',
+      status: 'Aktif',
+      phone: '0812-0000-0002',
+    },
+    {
+      id: 'usr-stu-1',
+      name: 'Nadia Putri',
+      identifier: '0090000001',
+      email: 'siswa@sekolah.sch.id',
+      role: 'student',
+      classId: 'cls-10a',
+      specialty: '',
+      status: 'Aktif',
+      phone: '0812-0000-0003',
+    },
+  ],
+  classes: [
+    {
+      id: 'cls-10a',
+      name: 'X Fase E-1',
+      gradeLevel: '10',
+      track: 'Sains & Teknologi',
+      homeroomTeacherId: 'usr-tchr-1',
+      room: 'Gedung A · R.101',
+      capacity: 32,
+    },
+  ],
+  subjects: [
+    {
+      id: 'sub-mtk',
+      code: 'MAT-10',
+      name: 'Matematika',
+      classId: 'cls-10a',
+      teacherId: 'usr-tchr-1',
+      credits: 4,
+      kkm: 75,
+      schedule: 'Senin 07:30 · Rabu 09:15',
+      description: 'Penguatan aljabar, fungsi, trigonometri dasar, dan statistika.',
+      coverImage: '',
+    },
+  ],
+  modules: [
+    {
+      id: 'mod-1',
+      subjectId: 'sub-mtk',
+      chapterNumber: 1,
+      title: 'Eksponen dan Logaritma',
+      objective: 'Memahami sifat eksponen dan menyelesaikan persamaan logaritma.',
+      status: 'Terbit',
+      updatedAt: '2026-12-22',
+      lessons: [
+        {
+          id: 'les-1',
+          title: 'Konsep Dasar Eksponen',
+          type: 'Bacaan',
+          durationMinutes: 25,
+          content: 'Ringkasan sifat pangkat bulat dan pangkat pecahan beserta contoh soal.',
+          resourceLabel: 'Modul PDF',
+          completedByStudentIds: [],
+        },
+      ],
+    },
+  ],
+  assignments: [
+    {
+      id: 'asg-1',
+      subjectId: 'sub-mtk',
+      moduleId: 'mod-1',
+      title: 'Latihan Persamaan Eksponen',
+      instructions: 'Selesaikan 5 soal persamaan eksponen berikut lengkap dengan langkah kerja.',
+      dueDate: '2026-12-30',
+      weightPercent: 25,
+      maxScore: 100,
+      status: 'Aktif',
+      rubric: [
+        { id: 'rub-1', label: 'Pemahaman Konsep', description: 'Ketepatan rumus', weightPercent: 40 },
+        { id: 'rub-2', label: 'Langkah Penyelesaian', description: 'Alur logis & rapi', weightPercent: 35 },
+        { id: 'rub-3', label: 'Hasil Akhir', description: 'Akurasi perhitungan', weightPercent: 25 },
+      ],
+    },
+  ],
+  submissions: [
+    {
+      id: 'subm-1',
+      assignmentId: 'asg-1',
+      studentId: 'usr-stu-1',
+      submittedAt: '2026-12-22',
+      answerText: 'Seluruh langkah penyelesaian telah dikerjakan di buku latihan.',
+      attachmentLink: '',
+      status: 'Menunggu',
+      rubricScores: {},
+      finalScore: '',
+      feedback: '',
+    },
+  ],
+  attendance: [
+    {
+      id: 'att-1',
+      date: '2026-12-22',
+      classId: 'cls-10a',
+      studentId: 'usr-stu-1',
+      status: 'Hadir',
+      note: '',
+    },
+  ],
+  announcements: [
+    {
+      id: 'ann-1',
+      title: 'Selamat Datang di RuangAjar LMS',
+      body: 'Database Google Sheets telah siap digunakan untuk sinkronisasi pembelajaran.',
+      category: 'Sistem',
+      authorId: 'usr-admin-1',
+      createdAt: '2026-12-22',
+      targetClassId: '',
+      pinned: true,
+    },
+  ],
+};
+
+function onOpen() {
+  SpreadsheetApp.getUi()
+    .createMenu('RuangAjar LMS')
+    .addItem('Buat Template Kosong (Panduan + 9 Tab)', 'buatTemplateGoogleSheet')
+    .addItem('Buat Template + Data Contoh', 'buatTemplateDenganContoh')
+    .addSeparator()
+    .addItem('Format Ulang Header & Validasi', 'formatSemuaTab')
+    .addToUi();
+}
+
+function getColumnWidth(header) {
+  if (header.indexOf('Json') !== -1) return 280;
+  if (
+    header === 'description' ||
+    header === 'instructions' ||
+    header === 'answerText' ||
+    header === 'body' ||
+    header === 'objective' ||
+    header === 'feedback' ||
+    header === 'email'
+  ) {
+    return 240;
+  }
+  return Math.max(130, header.length * 10 + 36);
+}
+
+function applyDropdown(sheet, colIndex, lastRow, values) {
+  if (!sheet || colIndex < 1) return;
+  var rule = SpreadsheetApp.newDataValidation()
+    .requireValueInList(values, true)
+    .setAllowInvalid(true)
+    .build();
+  sheet.getRange(2, colIndex, Math.max(200, lastRow), 1).setDataValidation(rule);
+}
+
+function styleTemplateSheet(sheet, headers) {
+  var colCount = headers.length;
+  var headerRange = sheet.getRange(1, 1, 1, colCount);
+  headerRange
+    .setValues([headers])
+    .setBackground(HEADER_BG)
+    .setFontColor(HEADER_FG)
+    .setFontWeight('bold')
+    .setFontSize(10)
+    .setVerticalAlignment('middle')
+    .setHorizontalAlignment('left')
+    .setBorder(true, true, true, true, false, false, HEADER_BG, SpreadsheetApp.BorderStyle.SOLID);
+
+  sheet.setFrozenRows(1);
+  sheet.setRowHeight(1, 30);
+
+  for (var i = 0; i < colCount; i++) {
+    sheet.setColumnWidth(i + 1, getColumnWidth(headers[i]));
+  }
+  sheet.getRange(1, 1, Math.min(sheet.getMaxRows(), 200), colCount)
+    .setBorder(null, null, true, null, null, true, SUBTLE_BORDER, SpreadsheetApp.BorderStyle.SOLID);
+}
+
+function applyValidationsForTab(tabKey, sheet) {
+  var headers = TAB_CONFIG[tabKey].headers;
+  var colOf = function (name) { return headers.indexOf(name) + 1; };
+
+  if (tabKey === 'institution') {
+    applyDropdown(sheet, colOf('semester'), 20, ['Ganjil', 'Genap']);
+  } else if (tabKey === 'users') {
+    applyDropdown(sheet, colOf('role'), 200, ['admin', 'teacher', 'student']);
+    applyDropdown(sheet, colOf('status'), 200, ['Aktif', 'Cuti', 'Alumni']);
+  } else if (tabKey === 'modules') {
+    applyDropdown(sheet, colOf('status'), 200, ['Terbit', 'Draf']);
+  } else if (tabKey === 'assignments') {
+    applyDropdown(sheet, colOf('status'), 200, ['Aktif', 'Ditutup', 'Draf']);
+  } else if (tabKey === 'submissions') {
+    applyDropdown(sheet, colOf('status'), 200, ['Menunggu', 'Dinilai', 'Terlambat', 'Revisi']);
+  } else if (tabKey === 'attendance') {
+    applyDropdown(sheet, colOf('status'), 200, ['Hadir', 'Izin', 'Sakit', 'Alpha']);
+  } else if (tabKey === 'announcements') {
+    applyDropdown(sheet, colOf('category'), 200, ['Akademik', 'Ujian', 'Kegiatan', 'Sistem']);
+    applyDropdown(sheet, colOf('pinned'), 200, ['TRUE', 'FALSE']);
+  }
+}
+
+function setupGuideSheet(ss) {
+  var sheet = ss.getSheetByName('Panduan');
+  if (!sheet) {
+    sheet = ss.insertSheet('Panduan', 0);
+  }
+  var headers = ['Tab', 'Fungsi', 'Catatan Pengisian'];
+  styleTemplateSheet(sheet, headers);
+  sheet.setColumnWidth(1, 160);
+  sheet.setColumnWidth(2, 290);
+  sheet.setColumnWidth(3, 440);
+
+  if (sheet.getLastRow() > 1) {
+    sheet.getRange(2, 1, sheet.getMaxRows() - 1, 3).clearContent();
+  }
+  sheet.getRange(2, 1, GUIDE_ROWS.length, 3).setValues(GUIDE_ROWS);
+  sheet.getRange(2, 1, GUIDE_ROWS.length, 3)
+    .setBackground(GUIDE_BG)
+    .setVerticalAlignment('middle')
+    .setWrap(true);
+  sheet.getRange(2, 1, GUIDE_ROWS.length, 1).setFontWeight('bold');
+  for (var r = 0; r < GUIDE_ROWS.length; r++) {
+    sheet.setRowHeight(r + 2, 28);
+  }
+
+  var tipRow = GUIDE_ROWS.length + 3;
+  sheet.getRange(tipRow, 1, 1, 3)
+    .merge()
+    .setValue('Tips: Jangan ubah nama tab atau baris 1 (header). Untuk sinkronisasi ke RuangAjar LMS, gunakan menu Ekstensi -> Apps Script -> Terapkan -> Aplikasi Web.')
+    .setFontStyle('italic')
+    .setFontColor('#475569')
+    .setBackground('#F0FDFA')
+    .setWrap(true);
+  sheet.setRowHeight(tipRow, 34);
+  return sheet;
+}
+
+function removeDefaultBlankSheet(ss) {
+  var defaults = ['Sheet1', 'Lembar1'];
+  defaults.forEach(function (name) {
+    var sh = ss.getSheetByName(name);
+    if (sh && ss.getSheets().length > 1 && sh.getLastRow() === 0) {
+      ss.deleteSheet(sh);
+    }
+  });
+}
+
+function buatTemplateGoogleSheet() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  setupGuideSheet(ss);
+  Object.keys(TAB_CONFIG).forEach(function (key) {
+    var sheet = ensureSheet(ss, TAB_CONFIG[key]);
+    styleTemplateSheet(sheet, TAB_CONFIG[key].headers);
+    applyValidationsForTab(key, sheet);
+  });
+  removeDefaultBlankSheet(ss);
+  ss.setActiveSheet(ss.getSheetByName('Panduan'));
+}
+
+function buatTemplateDenganContoh() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  setupGuideSheet(ss);
+  pushFullState(ss, SAMPLE_DATA);
+  Object.keys(TAB_CONFIG).forEach(function (key) {
+    var sheet = ensureSheet(ss, TAB_CONFIG[key]);
+    styleTemplateSheet(sheet, TAB_CONFIG[key].headers);
+    applyValidationsForTab(key, sheet);
+  });
+  removeDefaultBlankSheet(ss);
+  ss.setActiveSheet(ss.getSheetByName('Panduan'));
+}
+
+function formatSemuaTab() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  setupGuideSheet(ss);
+  Object.keys(TAB_CONFIG).forEach(function (key) {
+    var sheet = ensureSheet(ss, TAB_CONFIG[key]);
+    styleTemplateSheet(sheet, TAB_CONFIG[key].headers);
+    applyValidationsForTab(key, sheet);
+  });
+}
+
 function jsonResponse(payload) {
   return ContentService.createTextOutput(JSON.stringify(payload)).setMimeType(
     ContentService.MimeType.JSON
@@ -86,9 +418,7 @@ function ensureSheet(ss, config) {
     sheet = ss.insertSheet(config.name);
   }
   if (sheet.getLastRow() === 0) {
-    sheet.getRange(1, 1, 1, config.headers.length).setValues([config.headers]);
-    sheet.getRange(1, 1, 1, config.headers.length).setFontWeight('bold');
-    sheet.setFrozenRows(1);
+    styleTemplateSheet(sheet, config.headers);
   }
   return sheet;
 }
@@ -136,9 +466,7 @@ function writeTable(sheet, headers, records) {
   if (sheet.getLastRow() > 1) {
     sheet.getRange(2, 1, maxRows - 1, headers.length).clearContent();
   }
-  sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
-  sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
-  sheet.setFrozenRows(1);
+  styleTemplateSheet(sheet, headers);
   if (!records || records.length === 0) return;
 
   var matrix = records.map(function (rec) {
@@ -151,20 +479,26 @@ function writeTable(sheet, headers, records) {
 
 function pullFullState(ss) {
   var instRows = readRowsAsObjects(ensureSheet(ss, TAB_CONFIG.institution), TAB_CONFIG.institution.headers);
-  var institution = instRows[0]
+  var instRaw = instRows[0];
+  var institution = instRaw
     ? {
-        name: String(instRows[0].name || ''),
-        academicYear: String(instRows[0].academicYear || '2026/2027'),
-        semester: instRows[0].semester === 'Genap' ? 'Genap' : 'Ganjil',
-        npsn: String(instRows[0].npsn || ''),
-        curriculum: String(instRows[0].curriculum || 'Kurikulum Merdeka'),
-        kkmDefault: Number(instRows[0].kkmDefault) || 75,
+        name: String(instRaw.name || ''),
+        academicYear: String(instRaw.academicYear || '2026/2027'),
+        semester: instRaw.semester === 'Genap' ? 'Genap' : 'Ganjil',
+        npsn: String(instRaw.npsn || ''),
+        curriculum: String(instRaw.curriculum || 'Kurikulum Merdeka'),
+        kkmDefault: Number(instRaw.kkmDefault) || 75,
       }
     : null;
 
   if (!institution) {
     return { empty: true, message: 'Spreadsheet masih kosong. Klik "Kirim Data ke Sheets" terlebih dahulu.' };
   }
+
+  var rawLevels = instRaw && instRaw.gradeLevels ? String(instRaw.gradeLevels) : '';
+  var gradeLevels = rawLevels
+    ? rawLevels.split(',').map(function (s) { return s.trim(); }).filter(Boolean)
+    : undefined;
 
   var users = readRowsAsObjects(ensureSheet(ss, TAB_CONFIG.users), TAB_CONFIG.users.headers).map(function (r) {
     return {
@@ -274,24 +608,32 @@ function pullFullState(ss) {
     };
   });
 
+  var payload = {
+    institution: institution,
+    users: users,
+    classes: classes,
+    subjects: subjects,
+    modules: modules,
+    assignments: assignments,
+    submissions: submissions,
+    attendance: attendance,
+    announcements: announcements,
+  };
+  if (gradeLevels && gradeLevels.length > 0) {
+    payload.gradeLevels = gradeLevels;
+  }
+
   return {
     empty: false,
-    data: {
-      institution: institution,
-      users: users,
-      classes: classes,
-      subjects: subjects,
-      modules: modules,
-      assignments: assignments,
-      submissions: submissions,
-      attendance: attendance,
-      announcements: announcements,
-    },
+    data: payload,
   };
 }
 
 function pushFullState(ss, data) {
-  writeTable(ensureSheet(ss, TAB_CONFIG.institution), TAB_CONFIG.institution.headers, [data.institution]);
+  var instRecord = Object.assign({}, data.institution, {
+    gradeLevels: Array.isArray(data.gradeLevels) ? data.gradeLevels.join(',') : '',
+  });
+  writeTable(ensureSheet(ss, TAB_CONFIG.institution), TAB_CONFIG.institution.headers, [instRecord]);
   writeTable(ensureSheet(ss, TAB_CONFIG.users), TAB_CONFIG.users.headers, data.users || []);
   writeTable(ensureSheet(ss, TAB_CONFIG.classes), TAB_CONFIG.classes.headers, data.classes || []);
   writeTable(ensureSheet(ss, TAB_CONFIG.subjects), TAB_CONFIG.subjects.headers, data.subjects || []);
@@ -412,9 +754,10 @@ function doPost(e) {
     }
 
     if (action === 'init') {
+      formatSemuaTab();
       return jsonResponse({
         ok: true,
-        message: '9 tab struktur LMS berhasil disiapkan di Google Sheets.',
+        message: 'Template Panduan + 9 tab struktur LMS berhasil disiapkan di Google Sheets.',
         spreadsheetName: ss.getName(),
       });
     }

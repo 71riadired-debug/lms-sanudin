@@ -18,7 +18,7 @@ import type {
   Role,
   Subject,
 } from '../types/lms';
-import { downloadJSON, generateId } from '../utils/storage';
+import { downloadJSON, generateId, getGradeLevels } from '../utils/storage';
 import { ConfirmModal } from './ConfirmModal';
 
 interface StructureViewProps {
@@ -74,9 +74,11 @@ export const StructureView: React.FC<StructureViewProps> = ({
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const gradeLevels = getGradeLevels(state);
+
   const [classForm, setClassForm] = useState({
     name: '',
-    gradeLevel: '10' as '10' | '11' | '12',
+    gradeLevel: gradeLevels[0] ?? '10',
     track: 'Sains & Teknologi',
     room: 'Gedung A · R.105',
     capacity: 32,
@@ -117,7 +119,13 @@ export const StructureView: React.FC<StructureViewProps> = ({
     }));
     setExpanded((prev) => ({ ...prev, root: true, [newClass.id]: true }));
     setSelected({ kind: 'class', id: newClass.id });
-    setClassForm({ name: '', gradeLevel: '10', track: 'Sains & Teknologi', room: 'Gedung A · R.105', capacity: 32 });
+    setClassForm({
+      name: '',
+      gradeLevel: gradeLevels[0] ?? '10',
+      track: 'Sains & Teknologi',
+      room: 'Gedung A · R.105',
+      capacity: 32,
+    });
     setShowAddClass(false);
     showToast(`Kelas ${newClass.name} berhasil ditambahkan ke struktur LMS.`);
   };
@@ -890,14 +898,16 @@ export const StructureView: React.FC<StructureViewProps> = ({
                     onChange={(e) =>
                       setClassForm({
                         ...classForm,
-                        gradeLevel: e.target.value as '10' | '11' | '12',
+                        gradeLevel: e.target.value,
                       })
                     }
                     className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
                   >
-                    <option value="10">Kelas 10</option>
-                    <option value="11">Kelas 11</option>
-                    <option value="12">Kelas 12</option>
+                    {gradeLevels.map((level) => (
+                      <option key={level} value={level}>
+                        Tingkat {level}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div>

@@ -74,9 +74,9 @@ export async function downloadExcelTemplate(
   ];
   styleHeaderRow(guideSheet);
   const guideRows = [
-    ['Institusi', 'Profil sekolah, tahun ajaran, semester, KKM', 'Cukup isi 1 baris data di bawah header.'],
+    ['Institusi', 'Profil sekolah, tahun ajaran, semester, KKM, & tingkat', 'Cukup 1 baris data. gradeLevels dipisah koma (misal: 10,11,12).'],
     ['Pengguna', 'Data Admin, Guru, dan Siswa', 'Kolom role: admin, teacher, atau student.'],
-    ['Kelas', 'Rombongan belajar / kelas aktif', 'Kolom gradeLevel: 10, 11, atau 12.'],
+    ['Kelas', 'Rombongan belajar / kelas aktif', 'Kolom gradeLevel bebas (misal: 10, 11, 12, X, XI, XII, atau 7–9).'],
     ['MataPelajaran', 'Daftar mata pelajaran per kelas', 'classId dan teacherId harus sesuai tab Kelas & Pengguna.'],
     ['Modul', 'Bab & aktivitas materi belajar', 'lessonsJson berisi array JSON daftar aktivitas (opsional).'],
     ['Tugas', 'Daftar tugas & rubrik penilaian', 'rubricJson berisi array JSON kriteria rubrik.'],
@@ -87,12 +87,18 @@ export async function downloadExcelTemplate(
   guideRows.forEach((r) => guideSheet.addRow({ tab: r[0], fungsi: r[1], catatan: r[2] }));
 
   // Tab 1: Institusi
-  const instHeaders = ['name', 'academicYear', 'semester', 'npsn', 'curriculum', 'kkmDefault'];
+  const instHeaders = ['name', 'academicYear', 'semester', 'npsn', 'curriculum', 'kkmDefault', 'gradeLevels'];
   const instSheet = workbook.addWorksheet('Institusi');
   autoFitColumns(instSheet, instHeaders);
   styleHeaderRow(instSheet);
   if (includeData) {
-    instSheet.addRow(state.institution);
+    instSheet.addRow({
+      ...state.institution,
+      gradeLevels: (state.gradeLevels && state.gradeLevels.length > 0
+        ? state.gradeLevels
+        : ['10', '11', '12']
+      ).join(','),
+    });
   } else {
     instSheet.addRow({
       name: 'SMA Negeri Contoh',
@@ -101,6 +107,7 @@ export async function downloadExcelTemplate(
       npsn: '20100001',
       curriculum: 'Kurikulum Merdeka',
       kkmDefault: 75,
+      gradeLevels: '10,11,12',
     });
   }
 
@@ -429,6 +436,17 @@ export async function importExcelToState(file: File, fallback: LMSState): Promis
       }
     : fallback.institution;
 
+  const parsedGradeLevels = instRows[0]?.gradeLevels
+    ? instRows[0].gradeLevels
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : undefined;
+  const gradeLevels =
+    parsedGradeLevels && parsedGradeLevels.length > 0
+      ? parsedGradeLevels
+      : fallback.gradeLevels;
+
   const users: UserProfile[] =
     userRows.length > 0
       ? userRows.map((r, i) => ({
@@ -449,7 +467,7 @@ export async function importExcelToState(file: File, fallback: LMSState): Promis
       ? classRows.map((r, i) => ({
           id: r.id || `cls-xls-${i}`,
           name: r.name || `Kelas ${i + 1}`,
-          gradeLevel: r.gradeLevel === '11' || r.gradeLevel === '12' ? r.gradeLevel : '10',
+          gradeLevel: (r.gradeLevel || '10').trim(),
           track: r.track || 'Umum',
           homeroomTeacherId: r.homeroomTeacherId || '',
           room: r.room || '-',
@@ -540,6 +558,7 @@ export async function importExcelToState(file: File, fallback: LMSState): Promis
 
   return {
     institution,
+    ...(gradeLevels && gradeLevels.length > 0 ? { gradeLevels } : {}),
     users,
     classes,
     subjects,

@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { BookOpen, Pencil, Plus, Search } from 'lucide-react';
+import { BookOpen, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import type { ClassRoom, LMSState, NavSection, Role, Subject } from '../types/lms';
-import { generateId } from '../utils/storage';
+import { generateId, getGradeLevels } from '../utils/storage';
+import { ConfirmModal } from './ConfirmModal';
 
 interface ClassesViewProps {
   state: LMSState;
@@ -23,6 +24,11 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingSubjectId, setEditingSubjectId] = useState<string | null>(null);
   const [editingClassId, setEditingClassId] = useState<string | null>(null);
+  const [showLevelModal, setShowLevelModal] = useState(false);
+  const [editingLevelOld, setEditingLevelOld] = useState<string | null>(null);
+  const [levelInput, setLevelInput] = useState('');
+  const [levelError, setLevelError] = useState<string | null>(null);
+  const [deleteLevelTarget, setDeleteLevelTarget] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [form, setForm] = useState({
     code: '',
@@ -36,7 +42,7 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
   });
   const [classForm, setClassForm] = useState({
     name: '',
-    gradeLevel: '10' as ClassRoom['gradeLevel'],
+    gradeLevel: '10',
     track: '',
     homeroomTeacherId: '',
     room: '',
@@ -44,6 +50,7 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
   });
 
   const canEdit = role === 'admin' || role === 'teacher';
+  const gradeLevels = useMemo(() => getGradeLevels(state), [state.gradeLevels, state.classes]);
   const activeStudent = state.users.find((u) => u.id === activeStudentId);
   const teachers = state.users.filter((u) => u.role === 'teacher');
 
@@ -191,6 +198,66 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
     setEditingClassId(null);
   };
 
+  const openAddLevel = () => {
+    setEditingLevelOld(null);
+    setLevelInput('');
+    setLevelError(null);
+    setShowLevelModal(true);
+  };
+
+  const openEditLevel = (level: string) => {
+    setEditingLevelOld(level);
+    setLevelInput(level);
+    setLevelError(null);
+    setShowLevelModal(true);
+  };
+
+  const handleSaveLevel = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = levelInput.trim();
+    if (!cleaned) {
+      setLevelError('Nama tingkat tidak boleh kosong.');
+      return;
+    }
+    const duplicate = gradeLevels.some(
+      (lv) =>
+        lv.toLowerCase() === cleaned.toLowerCase() &&
+        (!editingLevelOld || lv !== editingLevelOld)
+    );
+    if (duplicate) {
+      setLevelError(`Tingkat "${cleaned}" sudah tersedia.`);
+      return;
+    }
+
+    if (editingLevelOld) {
+      onUpdateState((prev) => {
+        const currentLevels = getGradeLevels(prev);
+        const nextLevels = currentLevels.map((lv) =>
+          lv === editingLevelOld ? cleaned : lv
+        );
+        return {
+          ...prev,
+          gradeLevels: nextLevels,
+          classes: prev.classes.map((c) =>
+            c.gradeLevel === editingLevelOld ? { ...c, gradeLevel: cleaned } : c
+          ),
+        };
+      });
+      flashNotice(`Tingkat "${editingLevelOld}" berhasil diubah menjadi "${cleaned}".`);
+    } else {
+      onUpdateState((prev) => ({
+        ...prev,
+        gradeLevels: [...getGradeLevels(prev), cleaned],
+      }));
+      flashNotice(`Tingkat "${cleaned}" berhasil ditambahkan.`);
+    }
+
+    setShowLevelModal(false);
+    setEditingLevelOld(null);
+    setLevelInput('');
+    setLevelError(null);
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
@@ -220,14 +287,67 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
         </div>
       )}
 
-      {/* Editable Rombongan Belajar strip (Admin & Teacher only) */}
-      {canEdit && state.classes.length > 0 && (
+      {/* Editable Tingkat & Rombongan Belajar (Admin & Teacher only) */}
+      {canEdit && (
         <section className="rounded-lg border border-slate-200 bg-white p-4">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 className="text-xs font-semibold text-slate-900">
-              Data Rombongan Belajar ({state.classes.length} kelas)
-            </h2>
+          <div className="flex flex-col gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-xs font-semibold text-slate-900">
+                Daftar Tingkat Kelas ({gradeLevels.length} tingkat)
+              </h2>
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                Tambah atau ubah label tingkat (misal: 10, 11, 12, X, XI, XII, atau 7–9).
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={openAddLevel}
+              className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-[#0F766E] hover:bg-[#F0FDFA] transition-colors"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Tambah Tingkat
+            </button>
           </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {gradeLevels.map((level) => {
+              const usedCount = state.classes.filter((c) => c.gradeLevel === level).length;
+              return (
+                <div
+                  key={level}
+                  className="inline-flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50/70 px-3 py-1.5 text-xs"
+                >
+                  <span className="font-semibold text-slate-900">Tingkat {level}</span>
+                  <span className="font-mono text-[11px] text-slate-500 tabular-nums">
+                    ({usedCount} kelas)
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={`Edit tingkat ${level}`}
+                    onClick={() => openEditLevel(level)}
+                    className="rounded p-0.5 text-slate-500 hover:bg-white hover:text-[#0F766E] transition-colors"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
+                  {usedCount === 0 && gradeLevels.length > 1 && (
+                    <button
+                      type="button"
+                      aria-label={`Hapus tingkat ${level}`}
+                      onClick={() => setDeleteLevelTarget(level)}
+                      className="rounded p-0.5 text-slate-400 hover:bg-red-50 hover:text-red-700 transition-colors"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {state.classes.length > 0 && (
+            <div className="mt-5 border-t border-slate-200 pt-4">
+              <h3 className="mb-3 text-xs font-semibold text-slate-900">
+                Data Rombongan Belajar ({state.classes.length} kelas)
+              </h3>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
             {state.classes.map((cls) => {
               const homeroom = state.users.find((u) => u.id === cls.homeroomTeacherId);
@@ -267,7 +387,9 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
                 </div>
               );
             })}
-          </div>
+              </div>
+            </div>
+          )}
         </section>
       )}
 
@@ -594,14 +716,16 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
                     onChange={(e) =>
                       setClassForm({
                         ...classForm,
-                        gradeLevel: e.target.value as ClassRoom['gradeLevel'],
+                        gradeLevel: e.target.value,
                       })
                     }
                     className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
                   >
-                    <option value="10">10</option>
-                    <option value="11">11</option>
-                    <option value="12">12</option>
+                    {gradeLevels.map((level) => (
+                      <option key={level} value={level}>
+                        {level}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -673,6 +797,82 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
           </form>
         </div>
       )}
+      {/* Add / Edit Grade Level Modal */}
+      {showLevelModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <form
+            onSubmit={handleSaveLevel}
+            className="w-full max-w-sm rounded-lg border border-slate-200 bg-white p-6 shadow-sm"
+          >
+            <h3 className="text-base font-semibold text-slate-900">
+              {editingLevelOld ? `Edit Tingkat ${editingLevelOld}` : 'Tambah Tingkat Baru'}
+            </h3>
+            <p className="mt-1 text-xs text-slate-500">
+              {editingLevelOld
+                ? 'Perubahan nama tingkat akan langsung memperbarui seluruh kelas yang menggunakannya.'
+                : 'Contoh: 7, 8, 9, 13, X, XI, XII, atau Paket A.'}
+            </p>
+            <div className="mt-4">
+              <label className="block text-xs font-medium text-slate-600">Label Tingkat</label>
+              <input
+                required
+                autoFocus
+                type="text"
+                maxLength={20}
+                placeholder="Misal: 13 atau XII"
+                value={levelInput}
+                onChange={(e) => {
+                  setLevelInput(e.target.value);
+                  setLevelError(null);
+                }}
+                className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+              />
+              {levelError && <p className="mt-1.5 text-xs text-red-700">{levelError}</p>}
+            </div>
+            <div className="mt-6 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowLevelModal(false);
+                  setEditingLevelOld(null);
+                  setLevelError(null);
+                }}
+                className="rounded-md border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                className="rounded-md bg-[#0F766E] px-4 py-2 text-sm font-medium text-white hover:bg-[#115E59]"
+              >
+                {editingLevelOld ? 'Simpan Perubahan' : 'Tambah Tingkat'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      <ConfirmModal
+        open={!!deleteLevelTarget}
+        title="Hapus tingkat kelas?"
+        description={`Tingkat "${deleteLevelTarget ?? ''}" tidak sedang digunakan oleh kelas mana pun dan akan dihapus dari daftar.`}
+        confirmLabel="Hapus Tingkat"
+        danger
+        onCancel={() => setDeleteLevelTarget(null)}
+        onConfirm={() => {
+          if (!deleteLevelTarget) return;
+          onUpdateState((prev) => ({
+            ...prev,
+            gradeLevels: getGradeLevels(prev).filter((lv) => lv !== deleteLevelTarget),
+          }));
+          flashNotice(`Tingkat "${deleteLevelTarget}" berhasil dihapus.`);
+          setDeleteLevelTarget(null);
+        }}
+      />
     </div>
   );
 };

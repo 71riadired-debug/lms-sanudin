@@ -35,7 +35,7 @@ export interface UserProfile {
 export interface ClassRoom {
   id: string;
   name: string; // e.g., "X MIPA 1"
-  gradeLevel: '10' | '11' | '12';
+  gradeLevel: string;
   track: string; // e.g., "Matematika & Sains"
   homeroomTeacherId: string;
   room: string;
@@ -145,6 +145,7 @@ export interface Announcement {
 
 export interface LMSState {
   institution: InstitutionInfo;
+  gradeLevels?: string[];
   users: UserProfile[];
   classes: ClassRoom[];
   subjects: Subject[];
