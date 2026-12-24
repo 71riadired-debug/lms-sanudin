@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, ChevronRight, ImagePlus, Pencil, Plus, Trash2, Upload } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Check, ChevronDown, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react';
 import type {
   LMSState,
   LearningModule,
@@ -8,143 +8,9 @@ import type {
   Role,
 } from '../types/lms';
 import { formatDateID, generateId } from '../utils/storage';
-import {
-  ALLOWED_IMAGE_ACCEPT,
-  ALLOWED_IMAGE_MIME,
-  MAX_IMAGE_SIZE_BYTES,
-  isSafeImageSrc,
-  readImageAsDataUrl,
-} from '../utils/image';
+import { isSafeImageSrc } from '../utils/image';
+import { ImagePickerField } from './ImagePickerField';
 import { ConfirmModal } from './ConfirmModal';
-
-interface ImagePickerFieldProps {
-  label: string;
-  value: string;
-  onChange: (nextValue: string) => void;
-  helperText?: string;
-}
-
-const ImagePickerField: React.FC<ImagePickerFieldProps> = ({
-  label,
-  value,
-  onChange,
-  helperText,
-}) => {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [error, setError] = useState<string | null>(null);
-  const isInlineData = value.startsWith('data:');
-  const safePreview = isSafeImageSrc(value);
-
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    setError(null);
-    if (!ALLOWED_IMAGE_MIME.has(file.type)) {
-      setError('Format tidak didukung. Gunakan JPG, PNG, WEBP, atau GIF.');
-      return;
-    }
-    if (file.size > MAX_IMAGE_SIZE_BYTES) {
-      setError('Ukuran gambar maksimal 1 MB. Gunakan URL gambar untuk ukuran lebih besar.');
-      return;
-    }
-    try {
-      const dataUrl = await readImageAsDataUrl(file);
-      if (!isSafeImageSrc(dataUrl)) {
-        setError('File gambar tidak valid.');
-        return;
-      }
-      onChange(dataUrl);
-    } catch {
-      setError('Gagal membaca file gambar.');
-    }
-  };
-
-  return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <label className="block text-xs font-medium text-slate-600">{label}</label>
-        <div className="flex items-center gap-1.5">
-          <input
-            ref={inputRef}
-            type="file"
-            accept={ALLOWED_IMAGE_ACCEPT}
-            onChange={handleFileChange}
-            className="hidden"
-          />
-          <button
-            type="button"
-            onClick={() => inputRef.current?.click()}
-            className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-[#0F766E] hover:bg-[#F0FDFA] transition-colors"
-          >
-            <Upload className="h-3 w-3" />
-            {value ? 'Ganti Gambar' : 'Unggah Gambar'}
-          </button>
-          {value && (
-            <button
-              type="button"
-              onClick={() => {
-                onChange('');
-                setError(null);
-              }}
-              className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-red-700 hover:bg-red-50 transition-colors"
-            >
-              <Trash2 className="h-3 w-3" />
-              Hapus
-            </button>
-          )}
-        </div>
-      </div>
-
-      {!isInlineData && (
-        <input
-          type="text"
-          value={value}
-          onChange={(e) => {
-            onChange(e.target.value);
-            setError(null);
-          }}
-          placeholder="Atau tempel URL gambar: https://..."
-          className="w-full rounded-md border border-slate-200 px-3 py-2 text-xs"
-        />
-      )}
-
-      {safePreview ? (
-        <div className="overflow-hidden rounded-md border border-slate-200 bg-slate-50">
-          <img
-            src={value}
-            alt="Pratinjau gambar modul"
-            referrerPolicy="no-referrer"
-            className="h-36 w-full object-contain bg-white"
-          />
-        </div>
-      ) : value.trim() ? (
-        <p className="text-[11px] text-red-700">
-          URL gambar harus diawali https:// atau http://.
-        </p>
-      ) : (
-        <div
-          role="button"
-          tabIndex={0}
-          onClick={() => inputRef.current?.click()}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              inputRef.current?.click();
-            }
-          }}
-          className="flex cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-slate-300 bg-slate-50/70 px-3 py-4 text-xs text-slate-500 hover:border-[#0F766E]/60 hover:bg-[#F0FDFA]/40 transition-colors"
-        >
-          <ImagePlus className="h-4 w-4 text-[#0F766E]" />
-          <span>Klik untuk unggah gambar (JPG/PNG/WEBP/GIF, maks. 1 MB)</span>
-        </div>
-      )}
-
-      {error && <p className="text-[11px] text-red-700">{error}</p>}
-      {helperText && <p className="text-[11px] text-slate-400">{helperText}</p>}
-    </div>
-  );
-};
 
 interface ModulesViewProps {
   state: LMSState;
@@ -181,8 +47,6 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
     moduleId: string;
     lesson: LessonItem;
   } | null>(null);
-  const [thumbnailTarget, setThumbnailTarget] = useState<LearningModule | null>(null);
-  const [thumbnailDraft, setThumbnailDraft] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
 
   const [moduleForm, setModuleForm] = useState({
@@ -191,7 +55,6 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
     title: '',
     objective: '',
     status: 'Terbit' as 'Terbit' | 'Draf',
-    coverImage: '',
   });
 
   const [lessonForm, setLessonForm] = useState({
@@ -285,7 +148,6 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
       title: '',
       objective: '',
       status: 'Terbit',
-      coverImage: '',
     });
     setShowAddModule(true);
   };
@@ -298,7 +160,6 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
       title: mod.title,
       objective: mod.objective,
       status: mod.status,
-      coverImage: mod.coverImage ?? '',
     });
     setShowAddModule(true);
   };
@@ -307,8 +168,6 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
     e.preventDefault();
     if (!moduleForm.title.trim() || !moduleForm.subjectId) return;
     const chapterNumber = Math.max(1, Number(moduleForm.chapterNumber) || 1);
-    const cleanedCover = moduleForm.coverImage.trim();
-    const coverImage = isSafeImageSrc(cleanedCover) ? cleanedCover : undefined;
 
     if (editingModuleId) {
       onUpdateState((prev) => ({
@@ -324,7 +183,6 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
                   moduleForm.objective.trim() ||
                   'Tujuan pembelajaran untuk penguasaan kompetensi bab ini.',
                 status: moduleForm.status,
-                coverImage,
                 updatedAt: todayIso(),
               }
             : m
@@ -341,7 +199,6 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
           moduleForm.objective.trim() ||
           'Tujuan pembelajaran untuk penguasaan kompetensi bab ini.',
         status: moduleForm.status,
-        coverImage,
         updatedAt: todayIso(),
         lessons: [],
       };
@@ -535,79 +392,22 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
                 className="overflow-hidden rounded-lg border border-slate-200 bg-white"
               >
                 <div className="flex flex-col gap-3 border-b border-slate-200 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-4">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setOpenModuleIds((prev) => ({ ...prev, [mod.id]: !prev[mod.id] }))
-                      }
-                      aria-label={isOpen ? `Tutup ${mod.title}` : `Buka ${mod.title}`}
-                      className="shrink-0 text-slate-400 hover:text-slate-700"
-                    >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setOpenModuleIds((prev) => ({ ...prev, [mod.id]: !prev[mod.id] }))
+                    }
+                    className="flex min-w-0 items-start gap-2.5 text-left"
+                  >
+                    <span className="mt-0.5 text-slate-400">
                       {isOpen ? (
                         <ChevronDown className="h-4 w-4" />
                       ) : (
                         <ChevronRight className="h-4 w-4" />
                       )}
-                    </button>
-
-                    {/* Module Thumbnail Preview (clickable to add/edit for admin & teacher) */}
-                    {mod.coverImage && isSafeImageSrc(mod.coverImage) ? (
-                      canEdit ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setThumbnailTarget(mod);
-                            setThumbnailDraft(mod.coverImage ?? '');
-                          }}
-                          title="Klik untuk edit thumbnail modul"
-                          aria-label={`Edit thumbnail ${mod.title}`}
-                          className="group relative h-12 w-16 shrink-0 overflow-hidden rounded-md border border-slate-200 bg-slate-100 sm:h-14 sm:w-20"
-                        >
-                          <img
-                            src={mod.coverImage}
-                            alt={`Thumbnail ${mod.title}`}
-                            referrerPolicy="no-referrer"
-                            className="h-full w-full object-cover"
-                          />
-                          <span className="absolute inset-0 flex items-center justify-center bg-slate-900/45 text-white opacity-0 transition-opacity group-hover:opacity-100">
-                            <Pencil className="h-3.5 w-3.5" />
-                          </span>
-                        </button>
-                      ) : (
-                        <div className="h-12 w-16 shrink-0 overflow-hidden rounded-md border border-slate-200 bg-slate-100 sm:h-14 sm:w-20">
-                          <img
-                            src={mod.coverImage}
-                            alt={`Thumbnail ${mod.title}`}
-                            referrerPolicy="no-referrer"
-                            className="h-full w-full object-cover"
-                          />
-                        </div>
-                      )
-                    ) : canEdit ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setThumbnailTarget(mod);
-                          setThumbnailDraft('');
-                        }}
-                        title="Tambah thumbnail modul"
-                        aria-label={`Tambah thumbnail ${mod.title}`}
-                        className="flex h-12 w-16 shrink-0 flex-col items-center justify-center gap-0.5 rounded-md border border-dashed border-slate-300 bg-slate-50 text-[10px] font-medium text-slate-500 hover:border-[#0F766E]/60 hover:bg-[#F0FDFA]/50 hover:text-[#0F766E] sm:h-14 sm:w-20 transition-colors"
-                      >
-                        <ImagePlus className="h-4 w-4" />
-                        <span>Thumb</span>
-                      </button>
-                    ) : null}
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setOpenModuleIds((prev) => ({ ...prev, [mod.id]: !prev[mod.id] }))
-                      }
-                      className="min-w-0 flex-1 text-left"
-                    >
-                      <p className="truncate text-xs text-slate-500">
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-xs text-slate-500">
                         {sub?.name ?? '-'} · Bab {mod.chapterNumber} ·{' '}
                         <span
                           className={
@@ -621,8 +421,8 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
                       <h2 className="mt-0.5 text-sm font-semibold text-slate-900 sm:text-base">
                         {mod.title}
                       </h2>
-                    </button>
-                  </div>
+                    </div>
+                  </button>
                   <div className="flex flex-wrap shrink-0 items-center gap-1.5 pl-6 sm:flex-nowrap sm:gap-2 sm:pl-0">
                     {role === 'student' ? (
                       <span className="font-mono text-xs text-slate-600 tabular-nums">
@@ -643,18 +443,6 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
                           className="whitespace-nowrap shrink-0 rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-[#0F766E] hover:bg-[#F0FDFA] sm:px-3 transition-colors"
                         >
                           + Aktivitas
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={`${mod.coverImage ? 'Edit' : 'Tambah'} thumbnail ${mod.title}`}
-                          onClick={() => {
-                            setThumbnailTarget(mod);
-                            setThumbnailDraft(mod.coverImage ?? '');
-                          }}
-                          className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
-                        >
-                          <ImagePlus className="h-3.5 w-3.5 text-[#0F766E]" />
-                          Thumbnail
                         </button>
                         <button
                           type="button"
@@ -680,16 +468,6 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
 
                 {isOpen && (
                   <div>
-                    {mod.coverImage && isSafeImageSrc(mod.coverImage) && (
-                      <div className="border-b border-slate-100 bg-slate-50">
-                        <img
-                          src={mod.coverImage}
-                          alt={`Sampul ${mod.title}`}
-                          referrerPolicy="no-referrer"
-                          className="h-48 w-full object-cover"
-                        />
-                      </div>
-                    )}
                     <p className="border-b border-slate-100 bg-slate-50/70 px-5 py-3 text-xs leading-relaxed text-slate-600">
                       <span className="font-medium text-slate-800">Tujuan Pembelajaran:</span>{' '}
                       {mod.objective}
@@ -885,12 +663,6 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
                   <option value="Draf">Draf</option>
                 </select>
               </div>
-              <ImagePickerField
-                label="Thumbnail / Sampul Modul (opsional)"
-                value={moduleForm.coverImage}
-                onChange={(next) => setModuleForm({ ...moduleForm, coverImage: next })}
-                helperText="Gambar lokal disimpan di browser. Gunakan URL https:// agar ikut tersinkron ke Google Sheets."
-              />
             </div>
             <div className="mt-6 flex justify-end gap-2">
               <button
@@ -1061,72 +833,6 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
           setDeleteLessonTarget(null);
         }}
       />
-
-      {/* Quick Add / Edit Module Thumbnail Modal */}
-      {thumbnailTarget && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="thumbnail-modal-title"
-        >
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              const trimmed = thumbnailDraft.trim();
-              if (trimmed && !isSafeImageSrc(trimmed)) {
-                flashNotice('URL thumbnail harus diawali https:// atau http://.');
-                return;
-              }
-              onUpdateState((prev) => ({
-                ...prev,
-                modules: prev.modules.map((m) =>
-                  m.id === thumbnailTarget.id
-                    ? { ...m, coverImage: trimmed || undefined, updatedAt: todayIso() }
-                    : m
-                ),
-              }));
-              setThumbnailTarget(null);
-              flashNotice(
-                trimmed
-                  ? 'Thumbnail modul ajar berhasil disimpan.'
-                  : 'Thumbnail modul ajar berhasil dihapus.'
-              );
-            }}
-            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
-          >
-            <h3 id="thumbnail-modal-title" className="text-base font-semibold text-slate-900">
-              {thumbnailTarget.coverImage ? 'Edit Thumbnail Modul' : 'Tambah Thumbnail Modul'}
-            </h3>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Bab {thumbnailTarget.chapterNumber} · {thumbnailTarget.title}
-            </p>
-            <div className="mt-4">
-              <ImagePickerField
-                label="Gambar Thumbnail"
-                value={thumbnailDraft}
-                onChange={setThumbnailDraft}
-                helperText="Disarankan rasio lanskap (16:9 atau 4:3). Gunakan URL https:// agar tersinkron ke Google Sheets."
-              />
-            </div>
-            <div className="mt-5 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setThumbnailTarget(null)}
-                className="rounded-md border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-              >
-                Batal
-              </button>
-              <button
-                type="submit"
-                className="rounded-md bg-[#0F766E] px-4 py-2 text-sm font-medium text-white hover:bg-[#115E59]"
-              >
-                Simpan Thumbnail
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
     </div>
   );
 };

@@ -133,6 +133,11 @@ export async function pushToSheets(state: LMSState): Promise<SheetsActionRespons
           ? undefined
           : state.institution.logo,
     },
+    subjects: state.subjects.map((sub) => ({
+      ...sub,
+      coverImage:
+        sub.coverImage && sub.coverImage.startsWith('data:') ? undefined : sub.coverImage,
+    })),
     modules: state.modules.map((mod) => ({
       ...mod,
       coverImage:

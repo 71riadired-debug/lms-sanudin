@@ -1,7 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { BookOpen, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { BookOpen, ImagePlus, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import type { ClassRoom, LMSState, NavSection, Role, Subject } from '../types/lms';
 import { generateId, getGradeLevels } from '../utils/storage';
+import { isSafeImageSrc } from '../utils/image';
+import { ImagePickerField } from './ImagePickerField';
 import { ConfirmModal } from './ConfirmModal';
 
 interface ClassesViewProps {
@@ -29,6 +31,8 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
   const [levelInput, setLevelInput] = useState('');
   const [levelError, setLevelError] = useState<string | null>(null);
   const [deleteLevelTarget, setDeleteLevelTarget] = useState<string | null>(null);
+  const [thumbnailTarget, setThumbnailTarget] = useState<Subject | null>(null);
+  const [thumbnailDraft, setThumbnailDraft] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [form, setForm] = useState({
     code: '',
@@ -39,6 +43,7 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
     kkm: state.institution.kkmDefault,
     schedule: 'Kamis 08:15 · Jumat 10:00',
     description: '',
+    coverImage: '',
   });
   const [classForm, setClassForm] = useState({
     name: '',
@@ -90,6 +95,7 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
       kkm: state.institution.kkmDefault,
       schedule: 'Kamis 08:15 · Jumat 10:00',
       description: '',
+      coverImage: '',
     });
     setShowAddModal(true);
   };
@@ -105,6 +111,7 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
       kkm: sub.kkm,
       schedule: sub.schedule,
       description: sub.description,
+      coverImage: sub.coverImage ?? '',
     });
     setShowAddModal(true);
   };
@@ -119,6 +126,8 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
     const description =
       form.description.trim() ||
       'Capaian pembelajaran dan rangkaian modul terstruktur sesuai kurikulum aktif.';
+    const cleanedCover = form.coverImage.trim();
+    const coverImage = isSafeImageSrc(cleanedCover) ? cleanedCover : undefined;
 
     if (editingSubjectId) {
       onUpdateState((prev) => ({
@@ -135,6 +144,7 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
                 kkm,
                 schedule,
                 description,
+                coverImage,
               }
             : s
         ),
@@ -151,6 +161,7 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
         kkm,
         schedule,
         description,
+        coverImage,
       };
       onUpdateState((prev) => ({
         ...prev,
@@ -471,7 +482,7 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
                 className="flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white"
               >
                 <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-slate-200 bg-slate-100">
-                  {sub.coverImage ? (
+                  {sub.coverImage && isSafeImageSrc(sub.coverImage) ? (
                     <img
                       src={sub.coverImage}
                       alt={sub.name}
@@ -483,6 +494,20 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
                       <BookOpen className="h-8 w-8" />
                       <span className="mt-2 font-mono text-xs">{sub.code}</span>
                     </div>
+                  )}
+                  {canEdit && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setThumbnailTarget(sub);
+                        setThumbnailDraft(sub.coverImage ?? '');
+                      }}
+                      aria-label={`${sub.coverImage ? 'Edit' : 'Tambah'} thumbnail ${sub.name}`}
+                      className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-md border border-slate-200/90 bg-white/95 px-2.5 py-1 text-[11px] font-medium text-slate-700 shadow-sm backdrop-blur hover:bg-white hover:text-[#0F766E] transition-colors"
+                    >
+                      <ImagePlus className="h-3.5 w-3.5 text-[#0F766E]" />
+                      {sub.coverImage ? 'Edit Thumbnail' : 'Tambah Thumbnail'}
+                    </button>
                   )}
                 </div>
                 <div className="flex flex-1 flex-col p-5">
@@ -662,6 +687,12 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
                   className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
                 />
               </div>
+              <ImagePickerField
+                label="Thumbnail Mata Pelajaran (opsional)"
+                value={form.coverImage}
+                onChange={(next) => setForm({ ...form, coverImage: next })}
+                helperText="Disarankan rasio lanskap (16:9). Gunakan URL https:// agar ikut tersinkron ke Google Sheets."
+              />
             </div>
             <div className="mt-6 flex justify-end gap-2">
               <button
@@ -873,6 +904,74 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
           setDeleteLevelTarget(null);
         }}
       />
+
+      {/* Quick Add / Edit Subject Thumbnail Modal */}
+      {thumbnailTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="subject-thumbnail-modal-title"
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const trimmed = thumbnailDraft.trim();
+              if (trimmed && !isSafeImageSrc(trimmed)) {
+                flashNotice('URL thumbnail harus diawali https:// atau http://.');
+                return;
+              }
+              onUpdateState((prev) => ({
+                ...prev,
+                subjects: prev.subjects.map((s) =>
+                  s.id === thumbnailTarget.id
+                    ? { ...s, coverImage: trimmed || undefined }
+                    : s
+                ),
+              }));
+              setThumbnailTarget(null);
+              flashNotice(
+                trimmed
+                  ? `Thumbnail mata pelajaran "${thumbnailTarget.name}" berhasil disimpan.`
+                  : `Thumbnail mata pelajaran "${thumbnailTarget.name}" berhasil dihapus.`
+              );
+            }}
+            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
+          >
+            <h3 id="subject-thumbnail-modal-title" className="text-base font-semibold text-slate-900">
+              {thumbnailTarget.coverImage
+                ? 'Edit Thumbnail Mata Pelajaran'
+                : 'Tambah Thumbnail Mata Pelajaran'}
+            </h3>
+            <p className="mt-0.5 text-xs text-slate-500">
+              {thumbnailTarget.code} · {thumbnailTarget.name}
+            </p>
+            <div className="mt-4">
+              <ImagePickerField
+                label="Gambar Thumbnail"
+                value={thumbnailDraft}
+                onChange={setThumbnailDraft}
+                helperText="Disarankan rasio lanskap (16:9). Gunakan URL https:// agar ikut tersinkron ke Google Sheets."
+              />
+            </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setThumbnailTarget(null)}
+                className="rounded-md border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                className="rounded-md bg-[#0F766E] px-4 py-2 text-sm font-medium text-white hover:bg-[#115E59]"
+              >
+                Simpan Thumbnail
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 };
