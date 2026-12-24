@@ -61,14 +61,23 @@ export const StructureView: React.FC<StructureViewProps> = ({
     role === 'student' && activeStudentId
       ? state.users.find((u) => u.id === activeStudentId)?.classId
       : undefined;
+  const visibleSubjects =
+    role === 'student' && studentClassId
+      ? state.subjects.filter((s) => s.classId === studentClassId)
+      : role === 'teacher' && activeStudentId
+      ? state.subjects.filter((s) => s.teacherId === activeStudentId)
+      : state.subjects;
+  const visibleSubjectIds = new Set(visibleSubjects.map((s) => s.id));
   const visibleClasses =
     role === 'student' && studentClassId
       ? state.classes.filter((c) => c.id === studentClassId)
+      : role === 'teacher'
+      ? state.classes.filter((c) => visibleSubjects.some((s) => s.classId === c.id))
       : state.classes;
   const [expanded, setExpanded] = useState<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = { root: true };
-    state.classes.forEach((c) => (initial[c.id] = true));
-    if (state.subjects[0]) initial[state.subjects[0].id] = true;
+    visibleClasses.forEach((c) => (initial[c.id] = true));
+    if (visibleSubjects[0]) initial[visibleSubjects[0].id] = true;
     return initial;
   });
   const [selected, setSelected] = useState<SelectedNode>({ kind: 'institution' });
@@ -148,7 +157,8 @@ export const StructureView: React.FC<StructureViewProps> = ({
       code: (subjectForm.code.trim() || subjectForm.name.slice(0, 3)).toUpperCase(),
       name: subjectForm.name.trim(),
       classId: showAddSubject,
-      teacherId: teachers[0]?.id ?? '',
+      teacherId:
+        role === 'teacher' && activeStudentId ? activeStudentId : teachers[0]?.id ?? '',
       credits: Math.max(1, Number(subjectForm.credits) || 3),
       kkm: Math.max(50, Math.min(100, Number(subjectForm.kkm) || 75)),
       schedule: subjectForm.schedule.trim() || 'Terjadwal',
@@ -482,10 +492,10 @@ export const StructureView: React.FC<StructureViewProps> = ({
     }
 
     if (selected.kind === 'class') {
-      const cls = state.classes.find((c) => c.id === selected.id);
+      const cls = visibleClasses.find((c) => c.id === selected.id);
       if (!cls) return null;
       const homeroom = state.users.find((u) => u.id === cls.homeroomTeacherId);
-      const classSubjects = state.subjects.filter((s) => s.classId === cls.id);
+      const classSubjects = visibleSubjects.filter((s) => s.classId === cls.id);
       const classStudents = state.users.filter((u) => u.role === 'student' && u.classId === cls.id);
 
       return (
@@ -577,7 +587,7 @@ export const StructureView: React.FC<StructureViewProps> = ({
     }
 
     if (selected.kind === 'subject') {
-      const sub = state.subjects.find((s) => s.id === selected.id);
+      const sub = visibleSubjects.find((s) => s.id === selected.id);
       if (!sub) return null;
       const teacher = state.users.find((u) => u.id === sub.teacherId);
       const mods = state.modules.filter((m) => m.subjectId === sub.id);
@@ -643,7 +653,7 @@ export const StructureView: React.FC<StructureViewProps> = ({
 
     if (selected.kind === 'module') {
       const mod: LearningModule | undefined = state.modules.find((m) => m.id === selected.id);
-      if (!mod) return null;
+      if (!mod || !visibleSubjectIds.has(mod.subjectId)) return null;
       return (
         <div className="space-y-5">
           <div>
@@ -685,7 +695,7 @@ export const StructureView: React.FC<StructureViewProps> = ({
     }
 
     const asg: Assignment | undefined = state.assignments.find((a) => a.id === selected.id);
-    if (!asg) return null;
+    if (!asg || !visibleSubjectIds.has(asg.subjectId)) return null;
     const subCount = state.submissions.filter((s) => s.assignmentId === asg.id).length;
     return (
       <div className="space-y-5">
@@ -835,7 +845,7 @@ export const StructureView: React.FC<StructureViewProps> = ({
             {expanded.root && (
               <div className="ml-4 border-l border-slate-200 pl-2">
                 {visibleClasses.map((cls) => {
-                  const clsSubjects = state.subjects.filter((s) => s.classId === cls.id);
+                  const clsSubjects = visibleSubjects.filter((s) => s.classId === cls.id);
                   const isClsOpen = !!expanded[cls.id];
                   const isClsSelected = selected.kind === 'class' && selected.id === cls.id;
                   return (

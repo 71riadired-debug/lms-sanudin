@@ -66,30 +66,46 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
     imageUrl: '',
   });
 
+  const activeStudent = state.users.find((u) => u.id === activeStudentId);
+
+  const allowedSubjects = useMemo(() => {
+    if (role === 'student' && activeStudent?.classId) {
+      return state.subjects.filter((s) => s.classId === activeStudent.classId);
+    }
+    if (role === 'teacher') {
+      return state.subjects.filter((s) => s.teacherId === activeStudentId);
+    }
+    return state.subjects;
+  }, [state.subjects, role, activeStudent, activeStudentId]);
+
+  const allowedSubjectIds = useMemo(
+    () => new Set(allowedSubjects.map((s) => s.id)),
+    [allowedSubjects]
+  );
+
   useEffect(() => {
-    if (initialSubjectId) {
+    if (initialSubjectId && allowedSubjectIds.has(initialSubjectId)) {
       setSubjectFilter(initialSubjectId);
       setModuleForm((prev) => ({ ...prev, subjectId: initialSubjectId }));
     }
-  }, [initialSubjectId]);
+  }, [initialSubjectId, allowedSubjectIds]);
 
-  const activeStudent = state.users.find((u) => u.id === activeStudentId);
+  useEffect(() => {
+    if (subjectFilter !== 'all' && !allowedSubjectIds.has(subjectFilter)) {
+      setSubjectFilter('all');
+    }
+  }, [subjectFilter, allowedSubjectIds]);
 
   const visibleModules = useMemo(() => {
     return state.modules
       .filter((mod) => {
+        if (!allowedSubjectIds.has(mod.subjectId)) return false;
         if (role === 'student' && mod.status === 'Draf') return false;
-        if (role === 'student' && activeStudent?.classId) {
-          const sub = state.subjects.find((s) => s.id === mod.subjectId);
-          if (sub && sub.classId !== activeStudent.classId && subjectFilter === 'all') {
-            return false;
-          }
-        }
         if (subjectFilter !== 'all' && mod.subjectId !== subjectFilter) return false;
         return true;
       })
       .sort((a, b) => a.chapterNumber - b.chapterNumber);
-  }, [state.modules, state.subjects, role, activeStudent, subjectFilter]);
+  }, [state.modules, allowedSubjectIds, role, subjectFilter]);
 
   const handleToggleComplete = (moduleId: string, lessonId: string) => {
     onUpdateState((prev) => ({
@@ -125,7 +141,7 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
     onUpdateState((prev) => ({
       ...prev,
       modules: prev.modules.map((m) =>
-        m.id === moduleId
+        m.id === moduleId && allowedSubjectIds.has(m.subjectId)
           ? {
               ...m,
               status: m.status === 'Terbit' ? 'Draf' : 'Terbit',
@@ -138,7 +154,10 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
 
   const openAddModule = () => {
     const defaultSubject =
-      subjectFilter !== 'all' ? subjectFilter : state.subjects[0]?.id ?? '';
+      subjectFilter !== 'all' && allowedSubjectIds.has(subjectFilter)
+        ? subjectFilter
+        : allowedSubjects[0]?.id ?? '';
+    if (!defaultSubject) return;
     const nextChapter =
       state.modules.filter((m) => m.subjectId === defaultSubject).length + 1;
     setEditingModuleId(null);
@@ -153,6 +172,7 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
   };
 
   const openEditModule = (mod: LearningModule) => {
+    if (!allowedSubjectIds.has(mod.subjectId)) return;
     setEditingModuleId(mod.id);
     setModuleForm({
       subjectId: mod.subjectId,
@@ -166,14 +186,20 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
 
   const handleSaveModule = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!moduleForm.title.trim() || !moduleForm.subjectId) return;
+    if (
+      !moduleForm.title.trim() ||
+      !moduleForm.subjectId ||
+      !allowedSubjectIds.has(moduleForm.subjectId)
+    ) {
+      return;
+    }
     const chapterNumber = Math.max(1, Number(moduleForm.chapterNumber) || 1);
 
     if (editingModuleId) {
       onUpdateState((prev) => ({
         ...prev,
         modules: prev.modules.map((m) =>
-          m.id === editingModuleId
+          m.id === editingModuleId && allowedSubjectIds.has(m.subjectId)
             ? {
                 ...m,
                 subjectId: moduleForm.subjectId,
@@ -243,6 +269,8 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
   const handleSaveLesson = (e: React.FormEvent) => {
     e.preventDefault();
     if (!addLessonModuleId || !lessonForm.title.trim()) return;
+    const targetMod = state.modules.find((m) => m.id === addLessonModuleId);
+    if (!targetMod || !allowedSubjectIds.has(targetMod.subjectId)) return;
     const durationMinutes = Math.max(5, Number(lessonForm.durationMinutes) || 20);
     const content =
       lessonForm.content.trim() ||
@@ -255,7 +283,7 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
       onUpdateState((prev) => ({
         ...prev,
         modules: prev.modules.map((m) =>
-          m.id === editingLessonTarget.moduleId
+          m.id === editingLessonTarget.moduleId && allowedSubjectIds.has(m.subjectId)
             ? {
                 ...m,
                 updatedAt: todayIso(),
@@ -316,7 +344,7 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
             Susunan bab, tujuan pembelajaran, dan aktivitas belajar terstruktur per mata pelajaran.
           </p>
         </div>
-        {canEdit && (
+        {canEdit && allowedSubjects.length > 0 && (
           <button
             type="button"
             onClick={openAddModule}
@@ -347,26 +375,20 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
         >
           Semua Mapel
         </button>
-        {state.subjects
-          .filter((sub) =>
-            role === 'student' && activeStudent?.classId
-              ? sub.classId === activeStudent.classId
-              : true
-          )
-          .map((sub) => (
-            <button
-              key={sub.id}
-              type="button"
-              onClick={() => setSubjectFilter(sub.id)}
-              className={`whitespace-nowrap shrink-0 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                subjectFilter === sub.id
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              {sub.name}
-            </button>
-          ))}
+        {allowedSubjects.map((sub) => (
+          <button
+            key={sub.id}
+            type="button"
+            onClick={() => setSubjectFilter(sub.id)}
+            className={`whitespace-nowrap shrink-0 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+              subjectFilter === sub.id
+                ? 'bg-white text-slate-900 shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            {sub.name}
+          </button>
+        ))}
       </div>
 
       {/* Module list */}
@@ -606,7 +628,7 @@ export const ModulesView: React.FC<ModulesViewProps> = ({
                     onChange={(e) => setModuleForm({ ...moduleForm, subjectId: e.target.value })}
                     className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
                   >
-                    {state.subjects.map((s) => (
+                    {allowedSubjects.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.name} ({s.code})
                       </option>

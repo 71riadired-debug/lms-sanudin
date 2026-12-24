@@ -32,10 +32,37 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         )
       : 0;
 
-  const studentClassSubjects =
+  const scopedSubjects =
     role === 'student' && activeStudent?.classId
       ? state.subjects.filter((s) => s.classId === activeStudent.classId)
+      : role === 'teacher'
+      ? state.subjects.filter((s) => s.teacherId === activeStudentId)
       : state.subjects;
+
+  const scopedSubjectIds = new Set(scopedSubjects.map((s) => s.id));
+  const scopedClassIds = new Set(scopedSubjects.map((s) => s.classId));
+  const scopedModules = state.modules.filter((m) => scopedSubjectIds.has(m.subjectId));
+  const scopedTotalLessons = scopedModules.reduce((acc, m) => acc + m.lessons.length, 0);
+  const scopedAssignments = state.assignments.filter((a) => scopedSubjectIds.has(a.subjectId));
+  const scopedAssignmentIds = new Set(scopedAssignments.map((a) => a.id));
+  const scopedSubmissions = state.submissions.filter((s) =>
+    scopedAssignmentIds.has(s.assignmentId)
+  );
+  const scopedGradedSubmissions = scopedSubmissions.filter(
+    (s) => s.status === 'Dinilai' && typeof s.finalScore === 'number'
+  );
+  const scopedAvgScore =
+    scopedGradedSubmissions.length > 0
+      ? Math.round(
+          scopedGradedSubmissions.reduce((acc, s) => acc + (s.finalScore ?? 0), 0) /
+            scopedGradedSubmissions.length
+        )
+      : 0;
+  const scopedPendingGradingCount = scopedSubmissions.filter(
+    (s) => s.status === 'Menunggu'
+  ).length;
+
+  const studentClassSubjects = scopedSubjects;
 
   const studentSubmissions = state.submissions.filter((s) => s.studentId === activeStudentId);
   const studentGraded = studentSubmissions.filter(
@@ -48,21 +75,16 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         )
       : 0;
 
-  const studentCompletedLessons = state.modules
-    .filter((m) => studentClassSubjects.some((s) => s.id === m.subjectId))
+  const studentCompletedLessons = scopedModules
     .flatMap((m) => m.lessons)
     .filter((l) => l.completedByStudentIds.includes(activeStudentId)).length;
 
-  const studentTotalLessons = state.modules
-    .filter((m) => studentClassSubjects.some((s) => s.id === m.subjectId))
-    .flatMap((m) => m.lessons).length;
+  const studentTotalLessons = scopedTotalLessons;
 
   const attendanceToday = state.attendance.filter((a) => a.date === '2026-12-22');
   const hadirToday = attendanceToday.filter((a) => a.status === 'Hadir').length;
   const attendancePct =
     attendanceToday.length > 0 ? Math.round((hadirToday / attendanceToday.length) * 100) : 100;
-
-  const pendingGradingCount = state.submissions.filter((s) => s.status === 'Menunggu').length;
 
   const kpis =
     role === 'student'
@@ -94,22 +116,22 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       ? [
           {
             label: 'Mata Pelajaran Diampu',
-            value: String(state.subjects.length),
-            note: `${state.classes.length} rombongan belajar`,
+            value: String(scopedSubjects.length),
+            note: `${scopedClassIds.size} rombongan belajar`,
           },
           {
             label: 'Modul & Aktivitas',
-            value: `${state.modules.length} / ${totalLessons}`,
-            note: `${state.modules.filter((m) => m.status === 'Terbit').length} modul terbit`,
+            value: `${scopedModules.length} / ${scopedTotalLessons}`,
+            note: `${scopedModules.filter((m) => m.status === 'Terbit').length} modul terbit`,
           },
           {
             label: 'Perlu Dinilai',
-            value: String(pendingGradingCount),
-            note: `${gradedSubmissions.length} sudah selesai dinilai`,
+            value: String(scopedPendingGradingCount),
+            note: `${scopedGradedSubmissions.length} sudah selesai dinilai`,
           },
           {
-            label: 'Rata-rata Nilai Kelas',
-            value: gradedSubmissions.length > 0 ? String(avgScore) : '-',
+            label: 'Rata-rata Nilai Mapel',
+            value: scopedGradedSubmissions.length > 0 ? String(scopedAvgScore) : '-',
             note: `Kehadiran hari ini ${attendancePct}%`,
           },
         ]
@@ -136,7 +158,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           },
         ];
 
-  const subjectProgress = (role === 'student' ? studentClassSubjects : state.subjects).map((subject) => {
+  const subjectProgress = scopedSubjects.map((subject) => {
     const cls = state.classes.find((c) => c.id === subject.classId);
     const classStudents = state.users.filter(
       (u) => u.role === 'student' && u.classId === subject.classId && u.status === 'Aktif'
@@ -162,11 +184,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     };
   });
 
-  const upcomingAssignments = [...state.assignments]
+  const upcomingAssignments = [...scopedAssignments]
     .filter((a) => a.status === 'Aktif')
-    .filter((a) =>
-      role === 'student' ? studentClassSubjects.some((s) => s.id === a.subjectId) : true
-    )
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
     .slice(0, 4);
 
@@ -424,39 +443,29 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   ? activeStudent?.classId
                     ? state.classes.find((c) => c.id === activeStudent.classId)?.name ?? '1 rombel'
                     : '0 rombel'
+                  : role === 'teacher'
+                  ? `${scopedClassIds.size} rombel`
                   : `${state.classes.length} rombel`,
             },
             {
               step: '03',
               name: 'Mapel',
-              meta: `${role === 'student' ? studentClassSubjects.length : state.subjects.length} aktif`,
+              meta: `${scopedSubjects.length} aktif`,
             },
             {
               step: '04',
               name: 'Modul',
-              meta: `${
-                role === 'student'
-                  ? state.modules.filter((m) =>
-                      studentClassSubjects.some((s) => s.id === m.subjectId)
-                    ).length
-                  : state.modules.length
-              } bab`,
+              meta: `${scopedModules.length} bab`,
             },
             {
               step: '05',
               name: 'Aktivitas',
-              meta: `${role === 'student' ? studentTotalLessons : totalLessons} materi`,
+              meta: `${scopedTotalLessons} materi`,
             },
             {
               step: '06',
               name: 'Evaluasi',
-              meta: `${
-                role === 'student'
-                  ? state.assignments.filter((a) =>
-                      studentClassSubjects.some((s) => s.id === a.subjectId)
-                    ).length
-                  : state.assignments.length
-              } tugas`,
+              meta: `${scopedAssignments.length} tugas`,
             },
           ].map((node) => (
             <button

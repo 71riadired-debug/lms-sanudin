@@ -59,10 +59,22 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
   const activeStudent = state.users.find((u) => u.id === activeStudentId);
   const teachers = state.users.filter((u) => u.role === 'teacher');
 
+  const filterClasses = useMemo(() => {
+    if (role === 'teacher') {
+      const assignedClassIds = new Set(
+        state.subjects.filter((s) => s.teacherId === activeStudentId).map((s) => s.classId)
+      );
+      return state.classes.filter((c) => assignedClassIds.has(c.id));
+    }
+    return state.classes;
+  }, [state.classes, state.subjects, role, activeStudentId]);
+
   const filteredSubjects = useMemo(() => {
     return state.subjects.filter((sub) => {
       if (role === 'student' && activeStudent?.classId) {
         if (sub.classId !== activeStudent.classId) return false;
+      } else if (role === 'teacher' && sub.teacherId !== activeStudentId) {
+        return false;
       } else if (selectedClassId !== 'all' && sub.classId !== selectedClassId) {
         return false;
       }
@@ -77,7 +89,7 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
       }
       return true;
     });
-  }, [state.subjects, state.users, role, activeStudent, selectedClassId, search]);
+  }, [state.subjects, state.users, role, activeStudent, activeStudentId, selectedClassId, search]);
 
   const flashNotice = (msg: string) => {
     setNotice(msg);
@@ -90,7 +102,7 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
       code: '',
       name: '',
       classId: selectedClassId !== 'all' ? selectedClassId : state.classes[0]?.id ?? '',
-      teacherId: teachers[0]?.id ?? '',
+      teacherId: role === 'teacher' ? activeStudentId : teachers[0]?.id ?? '',
       credits: 3,
       kkm: state.institution.kkmDefault,
       schedule: 'Kamis 08:15 · Jumat 10:00',
@@ -101,6 +113,7 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
   };
 
   const openEditSubject = (sub: Subject) => {
+    if (role === 'teacher' && sub.teacherId !== activeStudentId) return;
     setEditingSubjectId(sub.id);
     setForm({
       code: sub.code,
@@ -128,18 +141,21 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
       'Capaian pembelajaran dan rangkaian modul terstruktur sesuai kurikulum aktif.';
     const cleanedCover = form.coverImage.trim();
     const coverImage = isSafeImageSrc(cleanedCover) ? cleanedCover : undefined;
+    const effectiveTeacherId =
+      role === 'teacher' ? activeStudentId : form.teacherId || teachers[0]?.id || '';
 
     if (editingSubjectId) {
       onUpdateState((prev) => ({
         ...prev,
         subjects: prev.subjects.map((s) =>
-          s.id === editingSubjectId
+          s.id === editingSubjectId &&
+          (role !== 'teacher' || s.teacherId === activeStudentId)
             ? {
                 ...s,
                 code,
                 name: form.name.trim(),
                 classId: form.classId,
-                teacherId: form.teacherId || s.teacherId,
+                teacherId: role === 'teacher' ? s.teacherId : form.teacherId || s.teacherId,
                 credits,
                 kkm,
                 schedule,
@@ -156,7 +172,7 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
         code,
         name: form.name.trim(),
         classId: form.classId,
-        teacherId: form.teacherId || teachers[0]?.id || '',
+        teacherId: effectiveTeacherId,
         credits,
         kkm,
         schedule,
@@ -419,7 +435,7 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
             >
               Semua Kelas
             </button>
-            {state.classes.map((cls) => (
+            {filterClasses.map((cls) => (
               <button
                 key={cls.id}
                 type="button"
@@ -633,9 +649,10 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
                 <div>
                   <label className="block text-xs font-medium text-slate-600">Guru Pengampu</label>
                   <select
-                    value={form.teacherId}
+                    disabled={role === 'teacher'}
+                    value={role === 'teacher' ? activeStudentId : form.teacherId}
                     onChange={(e) => setForm({ ...form, teacherId: e.target.value })}
-                    className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+                    className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-sm disabled:bg-slate-50 disabled:text-slate-500"
                   >
                     {teachers.map((t) => (
                       <option key={t.id} value={t.id}>
@@ -924,7 +941,8 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
               onUpdateState((prev) => ({
                 ...prev,
                 subjects: prev.subjects.map((s) =>
-                  s.id === thumbnailTarget.id
+                  s.id === thumbnailTarget.id &&
+                  (role !== 'teacher' || s.teacherId === activeStudentId)
                     ? { ...s, coverImage: trimmed || undefined }
                     : s
                 ),

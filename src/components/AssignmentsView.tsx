@@ -127,21 +127,35 @@ export const AssignmentsView: React.FC<AssignmentsViewProps> = ({
     if (initialAssignmentId) setSelectedId(initialAssignmentId);
   }, [initialAssignmentId]);
 
-  useEffect(() => {
-    if (initialSubjectId) setSubjectFilter(initialSubjectId);
-  }, [initialSubjectId]);
-
   const activeStudent = state.users.find((u) => u.id === activeStudentId);
   const availableSubjects = useMemo(() => {
     if (role === 'student' && activeStudent?.classId) {
       return state.subjects.filter((s) => s.classId === activeStudent.classId);
     }
+    if (role === 'teacher') {
+      return state.subjects.filter((s) => s.teacherId === activeStudentId);
+    }
     return state.subjects;
-  }, [state.subjects, role, activeStudent]);
+  }, [state.subjects, role, activeStudent, activeStudentId]);
+
+  useEffect(() => {
+    if (initialSubjectId && availableSubjects.some((s) => s.id === initialSubjectId)) {
+      setSubjectFilter(initialSubjectId);
+    }
+  }, [initialSubjectId, availableSubjects]);
+
+  useEffect(() => {
+    if (subjectFilter !== 'all' && !availableSubjects.some((s) => s.id === subjectFilter)) {
+      setSubjectFilter('all');
+    }
+  }, [subjectFilter, availableSubjects]);
 
   const filteredAssignments = useMemo(() => {
     return state.assignments.filter((a) => {
-      if (role === 'student' && !availableSubjects.some((s) => s.id === a.subjectId)) {
+      if (
+        (role === 'student' || role === 'teacher') &&
+        !availableSubjects.some((s) => s.id === a.subjectId)
+      ) {
         return false;
       }
       return subjectFilter === 'all' ? true : a.subjectId === subjectFilter;
@@ -236,7 +250,13 @@ export const AssignmentsView: React.FC<AssignmentsViewProps> = ({
   };
 
   const handleSaveGrade = () => {
-    if (!activeAssignment || !gradingSubmissionId) return;
+    if (
+      !activeAssignment ||
+      !gradingSubmissionId ||
+      !availableSubjects.some((s) => s.id === activeAssignment.subjectId)
+    ) {
+      return;
+    }
     const score = calcRubricScore(activeAssignment.rubric, rubricDraft, activeAssignment.maxScore);
     onUpdateState((prev) => ({
       ...prev,
@@ -305,7 +325,13 @@ export const AssignmentsView: React.FC<AssignmentsViewProps> = ({
 
   const handleCreateAssignment = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newAsgForm.title.trim() || !newAsgForm.subjectId) return;
+    if (
+      !newAsgForm.title.trim() ||
+      !newAsgForm.subjectId ||
+      !availableSubjects.some((s) => s.id === newAsgForm.subjectId)
+    ) {
+      return;
+    }
     const created: Assignment = {
       id: generateId('asg'),
       subjectId: newAsgForm.subjectId,
@@ -369,10 +395,17 @@ export const AssignmentsView: React.FC<AssignmentsViewProps> = ({
             Kelola instruksi penugasan, pengumpulan siswa, serta penilaian otomatis berbasis rubrik berbobot.
           </p>
         </div>
-        {canGrade && (
+        {canGrade && availableSubjects.length > 0 && (
           <button
             type="button"
-            onClick={() => setShowAddAssignment(true)}
+            onClick={() => {
+              const defaultSub =
+                subjectFilter !== 'all' && availableSubjects.some((s) => s.id === subjectFilter)
+                  ? subjectFilter
+                  : availableSubjects[0]?.id ?? '';
+              setNewAsgForm((prev) => ({ ...prev, subjectId: defaultSub }));
+              setShowAddAssignment(true);
+            }}
             className="inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-md bg-[#0F766E] px-4 py-2 text-sm font-medium text-white hover:bg-[#115E59] sm:w-auto transition-colors"
           >
             <Plus className="h-4 w-4" />
@@ -982,7 +1015,7 @@ export const AssignmentsView: React.FC<AssignmentsViewProps> = ({
                   onChange={(e) => setNewAsgForm({ ...newAsgForm, subjectId: e.target.value })}
                   className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
                 >
-                  {state.subjects.map((s) => (
+                  {availableSubjects.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.name}
                     </option>
