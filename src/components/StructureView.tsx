@@ -243,7 +243,12 @@ export const StructureView: React.FC<StructureViewProps> = ({
             </p>
           </div>
           <div className="border-t border-slate-200 pt-5">
-            <label className="block text-xs font-medium text-slate-600">Logo Sekolah</label>
+            <div className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between">
+              <label className="block text-xs font-medium text-slate-600">Logo Sekolah</label>
+              <span className="text-[11px] text-slate-400">
+                Tampil di halaman masuk, sidebar & kop rapor (khusus Admin)
+              </span>
+            </div>
             <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-center">
               <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50 p-1">
                 {isSafeImageSrc(state.institution.logo) ? (
@@ -268,6 +273,7 @@ export const StructureView: React.FC<StructureViewProps> = ({
                         accept={ALLOWED_IMAGE_ACCEPT}
                         className="hidden"
                         onChange={async (e) => {
+                          if (role !== 'admin') return;
                           const file = e.target.files?.[0];
                           e.target.value = '';
                           if (!file) return;
@@ -298,6 +304,7 @@ export const StructureView: React.FC<StructureViewProps> = ({
                       <button
                         type="button"
                         onClick={() => {
+                          if (role !== 'admin') return;
                           onUpdateState((prev) => ({
                             ...prev,
                             institution: { ...prev.institution, logo: undefined },
@@ -315,15 +322,16 @@ export const StructureView: React.FC<StructureViewProps> = ({
                     <input
                       type="text"
                       value={state.institution.logo ?? ''}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        if (role !== 'admin') return;
                         onUpdateState((prev) => ({
                           ...prev,
                           institution: {
                             ...prev.institution,
                             logo: e.target.value.trim() ? e.target.value : undefined,
                           },
-                        }))
-                      }
+                        }));
+                      }}
                       placeholder="Atau tempel URL logo: https://..."
                       className="w-full rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-900"
                     />
@@ -331,7 +339,7 @@ export const StructureView: React.FC<StructureViewProps> = ({
                 </div>
               ) : (
                 <p className="text-xs text-slate-500">
-                  Logo resmi sekolah dikelola oleh Admin Kurikulum.
+                  Logo dan nama resmi sekolah hanya dapat diatur oleh Admin Kurikulum.
                 </p>
               )}
             </div>
@@ -343,12 +351,13 @@ export const StructureView: React.FC<StructureViewProps> = ({
                 type="text"
                 disabled={role !== 'admin'}
                 value={state.institution.name}
-                onChange={(e) =>
+                onChange={(e) => {
+                  if (role !== 'admin') return;
                   onUpdateState((prev) => ({
                     ...prev,
                     institution: { ...prev.institution, name: e.target.value },
-                  }))
-                }
+                  }));
+                }}
                 className="mt-1 w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 disabled:bg-slate-50 disabled:text-slate-500"
               />
             </div>

@@ -289,13 +289,6 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   };
 
-  const handleUpdateSchoolLogo = (logo: string | undefined) => {
-    setLmsState((prev) => ({
-      ...prev,
-      institution: { ...prev.institution, logo },
-    }));
-  };
-
   if (!authReady) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F6F8FA]">
@@ -310,7 +303,6 @@ export default function App() {
         institution={lmsState.institution}
         users={lmsState.users}
         classes={lmsState.classes}
-        onUpdateLogo={handleUpdateSchoolLogo}
         onLogin={handleLogin}
         onQuickLogin={handleQuickLogin}
         onRegister={handleRegister}
