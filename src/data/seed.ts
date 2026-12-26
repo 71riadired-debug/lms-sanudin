@@ -9,7 +9,7 @@ export const COVER_IMAGES = {
 
 export const INITIAL_LMS_STATE: LMSState = {
   institution: {
-    name: 'YAYASAN PENDIDIKAN SANUDIN PANGKALAN BALAI',
+    name: 'YP SANUDIN PANGKALAN BALAI',
     academicYear: '2026/2027',
     semester: 'Ganjil',
     npsn: '20104821',
@@ -70,29 +70,30 @@ export const INITIAL_LMS_STATE: LMSState = {
       status: 'Aktif',
       phone: '0817-6620-1184',
     },
-    // Siswa X MIPA 1
+    
     {
-      id: 'usr-stu-1',
+      id: 'usr-tchr-5',
       name: 'Ayu Desriati Hasanah',
       identifier: '7554779680230013',
       email: 'hasanahhdwi2002@gmail.com',
-      role: 'student',
+      role: 'teacher',
       classId: 'cls-10a',
       status: 'Aktif',
       phone: '9999-9999-9999',
     },
+    // Siswa X MIPA 1
     {
-      id: 'usr-stu-2',
-      name: 'Dimas Arya Pratama',
-      identifier: '0094128802',
-      email: 'dimas.pratama@siswa.sman3nusantara.sch.id',
+      id: 'usr-stu-1',
+      name: 'Rara Wulan Dari',
+      identifier: '7777777',
+      email: 'rarawulandari@gmail.com',
       role: 'student',
       classId: 'cls-10a',
       status: 'Aktif',
-      phone: '0856-1029-4402',
+      phone: '7777-7777-7777',
     },
     {
-      id: 'usr-stu-3',
+      id: 'usr-stu-2',
       name: 'Keisha Maharani',
       identifier: '0094128803',
       email: 'keisha.maharani@siswa.sman3nusantara.sch.id',
@@ -102,7 +103,7 @@ export const INITIAL_LMS_STATE: LMSState = {
       phone: '0856-1029-4403',
     },
     {
-      id: 'usr-stu-4',
+      id: 'usr-stu-3',
       name: 'Rafi Akbar Maulana',
       identifier: '0094128804',
       email: 'rafi.maulana@siswa.sman3nusantara.sch.id',
@@ -112,7 +113,7 @@ export const INITIAL_LMS_STATE: LMSState = {
       phone: '0856-1029-4404',
     },
     {
-      id: 'usr-stu-5',
+      id: 'usr-stu-4',
       name: 'Siti Nurhaliza Putri',
       identifier: '0094128805',
       email: 'siti.putri@siswa.sman3nusantara.sch.id',
@@ -123,7 +124,7 @@ export const INITIAL_LMS_STATE: LMSState = {
     },
     // Siswa X MIPA 2
     {
-      id: 'usr-stu-6',
+      id: 'usr-stu-5',
       name: 'Fajar Nugroho',
       identifier: '0094128806',
       email: 'fajar.nugroho@siswa.sman3nusantara.sch.id',
@@ -133,7 +134,7 @@ export const INITIAL_LMS_STATE: LMSState = {
       phone: '0857-2201-8801',
     },
     {
-      id: 'usr-stu-7',
+      id: 'usr-stu-6',
       name: 'Nabila Azzahra',
       identifier: '0094128807',
       email: 'nabila.azzahra@siswa.sman3nusantara.sch.id',
@@ -143,7 +144,7 @@ export const INITIAL_LMS_STATE: LMSState = {
       phone: '0857-2201-8802',
     },
     {
-      id: 'usr-stu-8',
+      id: 'usr-stu-7',
       name: 'Reza Mahendra',
       identifier: '0094128808',
       email: 'reza.mahendra@siswa.sman3nusantara.sch.id',
@@ -154,7 +155,7 @@ export const INITIAL_LMS_STATE: LMSState = {
     },
     // Siswa XI Fase F
     {
-      id: 'usr-stu-9',
+      id: 'usr-stu-8',
       name: 'Tasya Amalia',
       identifier: '0083124501',
       email: 'tasya.amalia@siswa.sman3nusantara.sch.id',
@@ -164,7 +165,7 @@ export const INITIAL_LMS_STATE: LMSState = {
       phone: '0858-3310-7701',
     },
     {
-      id: 'usr-stu-10',
+      id: 'usr-stu-9',
       name: 'Galih Permana',
       identifier: '0083124502',
       email: 'galih.permana@siswa.sman3nusantara.sch.id',
@@ -174,7 +175,7 @@ export const INITIAL_LMS_STATE: LMSState = {
       phone: '0858-3310-7702',
     },
     {
-      id: 'usr-stu-11',
+      id: 'usr-stu-10',
       name: 'Citra Larasati',
       identifier: '0083124503',
       email: 'citra.larasati@siswa.sman3nusantara.sch.id',
@@ -184,7 +185,7 @@ export const INITIAL_LMS_STATE: LMSState = {
       phone: '0858-3310-7703',
     },
     {
-      id: 'usr-stu-12',
+      id: 'usr-stu-11',
       name: 'Ilham Saputra',
       identifier: '0083124504',
       email: 'ilham.saputra@siswa.sman3nusantara.sch.id',
