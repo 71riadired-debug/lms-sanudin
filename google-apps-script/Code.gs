@@ -77,7 +77,7 @@ var GUIDE_ROWS = [
 
 var SAMPLE_DATA = {
   institution: {
-    name: 'SMA Negeri Contoh',
+    name: 'YP SANUDIN PANGKALAN BALAI',
     academicYear: '2026/2027',
     semester: 'Ganjil',
     npsn: '20100001',
@@ -88,14 +88,14 @@ var SAMPLE_DATA = {
   users: [
     {
       id: 'usr-admin-1',
-      name: 'Budi Santoso, S.Pd.',
-      identifier: '198001012005011001',
-      email: 'admin@sekolah.sch.id',
+      name: 'Riadi, S.Pd.',
+      identifier: '197109062006041011',
+      email: 'smp.sanudin@gmail.com',
       role: 'admin',
       classId: '',
       specialty: 'Wakil Kurikulum',
       status: 'Aktif',
-      phone: '0812-0000-0001',
+      phone: '0821-7934-7096',
     },
     {
       id: 'usr-tchr-1',
