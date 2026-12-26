@@ -31,7 +31,7 @@ export const INITIAL_LMS_STATE: LMSState = {
       id: 'usr-tchr-1',
       name: 'Lestari Rahayu, S.Pd',
       identifier: '198508192010012018',
-      email: 'tari@gmail.com',
+      email: 'Rahayulestari085@gmail.com',
       role: 'teacher',
       classId: 'cls-10a',
       specialty: 'Ilmu Pengetahuan Sosial',
