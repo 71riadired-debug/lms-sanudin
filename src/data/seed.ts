@@ -70,7 +70,6 @@ export const INITIAL_LMS_STATE: LMSState = {
       status: 'Aktif',
       phone: '0817-6620-1184',
     },
-    
     {
       id: 'usr-tchr-5',
       name: 'Ayu Desriati Hasanah',
