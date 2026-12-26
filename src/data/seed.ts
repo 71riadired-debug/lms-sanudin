@@ -9,7 +9,7 @@ export const COVER_IMAGES = {
 
 export const INITIAL_LMS_STATE: LMSState = {
   institution: {
-    name: 'SMA Negeri 3 Nusantara',
+    name: 'YAYASAN PENDIDIKAN SANUDIN PANGKALAN BALAI',
     academicYear: '2026/2027',
     semester: 'Ganjil',
     npsn: '20104821',
@@ -19,19 +19,19 @@ export const INITIAL_LMS_STATE: LMSState = {
   users: [
     {
       id: 'usr-admin-1',
-      name: 'Dr. Hendra Wijaya',
-      identifier: '197604122003121004',
-      email: 'hendra.wijaya@sman3nusantara.sch.id',
+      name: 'Riadi, S.Pd',
+      identifier: '197108062006041011',
+      email: '71riadi.red@gmail.com',
       role: 'admin',
       specialty: 'Wakil Kepala Bidang Kurikulum',
       status: 'Aktif',
-      phone: '0812-8401-2201',
+      phone: '0821-7934-7096',
     },
     {
       id: 'usr-tchr-1',
-      name: 'Ratri Kusuma, M.Pd.',
+      name: 'Lestari Rahayu, S.Pd',
       identifier: '198508192010012018',
-      email: 'ratri.kusuma@sman3nusantara.sch.id',
+      email: 'tari@gmail.com',
       role: 'teacher',
       classId: 'cls-10a',
       specialty: 'Matematika Lanjut',
