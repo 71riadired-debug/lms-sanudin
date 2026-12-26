@@ -105,7 +105,7 @@ export async function downloadExcelTemplate(
     });
   } else {
     instSheet.addRow({
-      name: 'SMA Negeri Contoh',
+      name: 'YP SANUDIN PANGKALAN BALAI',
       academicYear: '2026/2027',
       semester: 'Ganjil',
       npsn: '20100001',
